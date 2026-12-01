@@ -1,0 +1,166 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 2 * * 1" # ทุกวันจันทร์: จับช่องโหว่ dependency ใหม่
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22
+  PNPM_VERSION: 12.14.0
+
+defaults:
+  run:
+    working-directory: apps/web
+
+jobs:
+  quality:
+    name: typecheck / lint / test / build
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+
+      - name: Cache Next.js build cache
+        uses: actions/cache@v4
+        with:
+          path: apps/web/.next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      # ค่าทั้งหมดด้านล่างเป็นค่าหลอก ใช้แค่ให้ next build ผ่าน ไม่ใช่ความลับ
+      - name: Build
+        run: pnpm build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-dummy-anon
+          NEXT_PUBLIC_SITE_URL: https://example.com
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: BKXb7qNkNgYMR5wa4m_Cnd5uE-IlRfyAWmEwD4mZ-H9q8BHwnayS5jg-qfchfMKHROWp9mENC8G01RVuqTCTvHI
+          VAPID_PRIVATE_KEY: iFn-hA9lXKfKG1xXZnaoJJzjb2cBG_gJupplEKFgl58
+          VAPID_SUBJECT: mailto:ci@example.com
+          SUPABASE_SERVICE_ROLE_KEY: ci-dummy-service
+          STRIPE_SECRET_KEY: sk_test_ci_dummy
+          STRIPE_WEBHOOK_SECRET: whsec_ci_dummy
+          SHARE_SIGN_SECRET: ci-dummy-share-sign-secret-value
+          SHARE_STATS_SALT: ci-dummy-salt
+          SUPPORT_HASH_SALT: ci-dummy-support-salt
+          CRON_SECRET: ci-dummy-cron
+          YOUTUBE_API_KEY: ci-dummy-youtube
+
+  db:
+    name: DB tests (Supabase local)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Install
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - name: Start Supabase (apply migrations)
+        working-directory: .
+        run: supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector
+
+      - name: DB tests
+        run: pnpm test:db
+
+      - name: Security audit (live local DB)
+        run: pnpm security:db
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-report-db
+          path: docs/security-report.*
+
+  security:
+    name: Security audit (static + deps)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - run: pnpm security:ci
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-report
+          path: docs/security-report.*
+
+  # ใช้ตัวนี้ตัวเดียวเป็น required check ใน branch protection
+  ci-ok:
+    if: always()
+    needs: [quality, db, security]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - run: |
+          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "CI failed"; exit 1
+          fi

@@ -1,0 +1,115 @@
+name: CD
+
+on:
+    workflow_run:
+        workflows: [CI]
+        types: [completed]
+        branches: [main]
+    workflow_dispatch:
+
+concurrency:
+    group: deploy-production
+    cancel-in-progress: false
+
+permissions:
+    contents: read
+
+env:
+    NODE_VERSION: 22
+    PNPM_VERSION: 12.14.0
+    SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+
+jobs:
+    plan:
+        name: Plan DB migrations (dry run)
+        # deploy เฉพาะเมื่อ CI ของ push บน main ผ่านแล้ว (ไม่นับรอบ schedule)
+        if: >-
+            github.event_name == 'workflow_dispatch' ||
+            (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+        runs-on: ubuntu-latest
+        outputs:
+            pending: ${{ steps.dry.outputs.pending }}
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+            - uses: supabase/setup-cli@v1
+              with:
+                  version: latest
+
+            - name: Link project
+              run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
+
+            - name: Dry run
+              id: dry
+              run: |
+                  supabase db push --dry-run 2>&1 | tee dry.txt
+                  if grep -q "Would push" dry.txt; then
+                    echo "pending=true" >> "$GITHUB_OUTPUT"
+                  else
+                    echo "pending=false" >> "$GITHUB_OUTPUT"
+                  fi
+
+    migrate:
+        name: Apply DB migrations (needs approval)
+        needs: plan
+        if: needs.plan.outputs.pending == 'true'
+        runs-on: ubuntu-latest
+        environment: production-db # ตั้ง Required reviewers ที่ environment นี้
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+            - uses: supabase/setup-cli@v1
+              with:
+                  version: latest
+
+            - run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
+            - run: supabase db push --yes
+
+    deploy:
+        name: Deploy to Vercel (production)
+        needs: [plan, migrate]
+        if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        environment: production
+        # link โปรเจกต์ Vercel จาก apps/web (Root Directory ว่าง) จึงต้องรัน vercel ที่นี่
+        defaults:
+            run:
+                working-directory: apps/web
+        env:
+            VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+            VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+            VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+            - uses: pnpm/action-setup@v4
+              with:
+                  version: ${{ env.PNPM_VERSION }}
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+
+            - name: Install Vercel CLI
+              run: npm install --global vercel@68
+
+            - name: Pull Vercel env + project settings
+              run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+            - name: Build
+              run: vercel build --prod --token="$VERCEL_TOKEN"
+
+            - name: Deploy
+              id: deploy
+              run: |
+                  url=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+                  echo "Deployed: $url" >> "$GITHUB_STEP_SUMMARY"
