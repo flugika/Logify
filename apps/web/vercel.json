@@ -1,0 +1,11 @@
+{
+    "git": {
+        "deploymentEnabled": false
+    },
+    "crons": [
+        {
+            "path": "/api/cron/purge-articles",
+            "schedule": "0 20 * * *"
+        }
+    ]
+}

@@ -1,0 +1,38 @@
+{
+  "anonExec": [
+    "is_moderator",
+    "is_username_available",
+    "_author_active",
+    "music_library_public",
+    "pick_daily_vinyl",
+    "resolve_share_link"
+  ],
+  "authExec": [
+    "set_user_role",
+    "set_follow",
+    "viewer_follows"
+  ],
+  "rlsOff": [],
+  "ignoreIds": [
+    "SEED-admin-account",
+    "SQL-policy-true-low",
+    "HOST-hardcoded",
+    "HDR-csp-unsafe-inline",
+    "AUTHZ-actions-review"
+  ],
+  "_why": {
+    "is_username_available": "Verified 2026-12-01: boolean only; regex false positive on param name p_username.",
+    "_author_active": "Verified 2026-12-01: boolean 'account not deleted' predicate used by articles RLS.",
+    "music_library_public": "Verified 2026-12-01: approved+embeddable+available tracks only, limit 500, no user data.",
+    "resolve_share_link": "Verified 2026-12-01: needs code AND slug; only published/public/not-deleted articles. Keep share_links.code long and random.",
+    "pick_daily_vinyl": "Verified 2026-12-01: writes one row per day only; worst case = daily track changes.",
+    "set_user_role": "Verified: checks is_admin() inside (init_schema 4.9).",
+    "set_follow": "Verified 2026-12-01: follower = auth.uid(); argument is the target; rate limited.",
+    "viewer_follows": "Verified 2026-12-01: viewer = auth.uid(); argument is the target.",
+    "SEED-admin-account": "seed.sql refuses to run on a DB with real users (supabase/seed_guard.sql).",
+    "SQL-policy-true-low": "USING (true) only on SELECT of lookup/public tables. Reviewed.",
+    "HOST-hardcoded": "Historical migrations are not edited; 20261125000000 moves the value to app_config. Not a secret.",
+    "HDR-csp-unsafe-inline": "Accepted until CSP is enforced and nonces are introduced.",
+    "AUTHZ-actions-review": "features/profile/lib/actions.ts only wraps ./queries.ts; every mutation there checks getCurrentUserId() (reviewed 2026-12-01). Re-review if getCurrentUserId changes."
+  }
+}

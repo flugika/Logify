@@ -1,3 +1,54 @@
-logify.txt
-testLog.txt
-video/
+# dependencies
+node_modules
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+
+# next.js
+.next/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+
+# test / coverage
+coverage/
+playwright-report/
+test-results/
+
+# env (เก็บไว้เฉพาะ .env.example)
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# deploy / cache
+.vercel
+.turbo
+
+# editor / OS
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# keys
+*.pem
+
+# supabase (local only)
+supabase/.branches
+supabase/.temp
+supabase/.env
+
+apps/web/daily-src/
+apps/web/daily-out/
+TODO.txt

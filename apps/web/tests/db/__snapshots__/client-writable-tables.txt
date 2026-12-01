@@ -1,0 +1,6 @@
+authenticated	article_books	I,U,D
+authenticated	article_moods	D
+authenticated	articles	D
+authenticated	books	D
+authenticated	music_clips	D
+authenticated	series	D

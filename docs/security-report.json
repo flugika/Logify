@@ -1,0 +1,190 @@
+{
+  "generatedAt": "2026-11-30 20:41:04 UTC",
+  "counts": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0,
+    "info": 4
+  },
+  "checks": [
+    {
+      "name": "Secrets / PII in tracked source (regex + service_role JWT)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": ".env not tracked / .gitignore",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "Client/server boundary (service-role, server-only, NEXT_PUBLIC_)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "Code patterns (XSS sinks, eval, TLS, getSession, open redirect, server actions) in src/",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "Stripe webhook + cron routes (2 cron)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "SQL static (74 migrations, 157 functions replayed, 52 tables)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "Security headers in next.config / vercel.json / middleware",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "Dependency audit (pnpm) @ .  [note: npm counts packages bundled by Next, e.g. postcss, as prod]",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "gitleaks",
+      "status": "skipped",
+      "note": "not installed (winget/scoop/brew install gitleaks); built-in regex scan used, git history NOT scanned"
+    },
+    {
+      "name": "DB: RLS enabled on every public table (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: SECURITY DEFINER without search_path (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: SECURITY DEFINER callable by anon/authenticated (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: Views that bypass RLS (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: anon write privileges on tables (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: authenticated TRUNCATE/TRIGGER privileges (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: Storage buckets (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: pg_cron jobs with a literal Bearer secret (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: Privileged / seed accounts (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: Manually granted Plus (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: Realtime publication (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: 99_verify_rls.sql -> 22/22 PASS (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: behavior blocks 99_verify_rls.sql -> 4/4 blocked as expected",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: 99_verify_support.sql -> 13/13 PASS (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: behavior blocks 99_verify_support.sql -> 4/4 blocked as expected",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "unit-security: 920/938 passed",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "db-security: 269/271 passed",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": ".next/static secret scan (checked against 5 secret value(s) from .env*)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "Running-server probe",
+      "status": "skipped",
+      "note": "use --url=http://localhost:3000"
+    }
+  ],
+  "findings": [
+    {
+      "id": "XSS-dangerouslySetInnerHTML-static",
+      "sev": "info",
+      "title": "dangerouslySetInnerHTML with a constant / JSON-LD / sanitized value",
+      "detail": "Looks safe. Note: CSP script-src has unsafe-inline, so inline scripts are allowed anyway.",
+      "files": [
+        "apps/web/src/app/[locale]/layout.tsx:57"
+      ],
+      "more": 0
+    },
+    {
+      "id": "SQL-rpc-surface",
+      "sev": "info",
+      "title": "7 non-trigger functions are executable by anon after replaying all migrations",
+      "detail": "Includes SECURITY INVOKER helpers. Use --db for the authoritative list.",
+      "files": [],
+      "more": 0
+    },
+    {
+      "id": "DB-staff-count",
+      "sev": "info",
+      "title": "Staff accounts: 0 admin, 0 moderator",
+      "detail": "",
+      "files": [],
+      "more": 0
+    },
+    {
+      "id": "DB-realtime",
+      "sev": "info",
+      "title": "1 table(s) in supabase_realtime",
+      "detail": "Each emits change events; keep only what is needed.",
+      "files": [
+        "notifications"
+      ],
+      "more": 0
+    }
+  ]
+}

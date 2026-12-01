@@ -1,0 +1,9 @@
+// src/lib/data.ts
+
+// barrel: รวม export ของข้อมูลฝั่ง server (สร้างคืนจากชื่อที่ถูก import จาก '@/lib/data')
+export * from './taxonomy'                                // getCategories, getMoods, Taxonomy
+export * from '@/features/articles/lib/queries'           // getFeed, FeedTab, getMyDrafts, getMyDraft, DraftItem, getLibrary ...
+export * from '@/features/music/lib/queries'              // getTrackOptions, TrackOption ...
+export * from '@/features/books/lib/queries'              // getMyBooks ...
+export * from '@/features/profile/lib/queries'            // โปรไฟล์ (ตรวจว่าเดิมมีไหม)
+export * from '@/features/auth/lib/queries'               // auth (ตรวจว่าเดิมมีไหม)

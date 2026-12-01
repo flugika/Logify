@@ -1,0 +1,7 @@
+_author_active(uuid)
+is_moderator()
+is_username_available(text)
+music_library_public(integer)
+pick_daily_vinyl()
+recommend_clips(numeric,numeric,integer,uuid[])
+resolve_share_link(text,text)

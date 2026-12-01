@@ -1,0 +1,58 @@
+import type { Locale } from '@/lib/i18n'
+
+export const musicHomeDict = {
+    th: {
+        title: 'เพลง', subtitle: 'เพลงประกอบที่ใช้กับบทความได้ ฟังท่อนฮุคก่อนเลือก',
+        suggest: 'เสนอเพลง', library: 'คลังเพลง', mine: 'เพลงที่ฉันเสนอ',
+        search: 'ค้นหาชื่อเพลงหรือศิลปิน', sort: 'เรียงตาม', popular: 'ยอดนิยม', newest: 'ใหม่สุด',
+        allMoods: 'ทุกอารมณ์', used: (n: number) => `ใช้ ${n} ครั้ง`, play: 'ฟังฮุค',
+        emptyLib: 'ไม่พบเพลงที่ตรงกับตัวกรอง', emptyLibSub: 'ลองล้างตัวกรอง หรือเสนอเพลงที่คุณอยากใช้',
+        emptyMine: 'คุณยังไม่ได้เสนอเพลง', emptyMineSub: 'เสนอเพลงที่อยากใช้ แล้วแอดมินจะตรวจให้',
+        pending: 'รอตรวจ', approved: 'อนุมัติแล้ว', rejected: 'ไม่ผ่าน', reasonLabel: 'เหตุผล',
+        loginHint: 'เข้าสู่ระบบเพื่อดูเพลงที่คุณเสนอ',
+        customRange: 'เลือกช่วงเอง', hookStart: 'เริ่ม', hookEnd: 'จบ',
+        useCurrentTime: 'ใช้เวลาปัจจุบัน', pressPreviewFirst: 'กด ▶ ลองฟังก่อน',
+        scrubHint: 'เลื่อนวิดีโอไปจุดที่ต้องการ แล้วกด ⏱ ที่ช่อง "เริ่ม" หรือ "จบ"',
+        rangeNote: (len: string) => `ยาว ${len} (3 วิ – 2 นาที) · ใช้เฉพาะบทความนี้ ไม่เปลี่ยนฮุคของเพลง`,
+        clearSearch: 'ล้างการค้นหา',
+        searchSummary: (n: number, q: string) => `พบ ${n} เพลงสำหรับ “${q}”`,
+        searchEmpty: (q: string) => `ไม่พบเพลงที่ตรงกับ “${q}”`,
+        searchEmptyHint: 'ลองใช้คำที่สั้นลง เช็คตัวสะกด หรือค้นด้วยชื่อศิลปิน/อารมณ์ของเพลง',
+        playHook: 'ฟังฮุค', len: 'ความยาว',
+        lenWarn: 'ฮุคควรยาว 5–60 วินาที',
+        hook: 'ฮุค',
+        seek: 'กรอ',
+        fromStart: 'ฟังตั้งแต่ต้นเพลง',
+        // เวที + หัวรายการ
+        playSong: 'เล่นเพลง', stageToday: 'เพลงของวันนี้', stageNow: 'กำลังเล่น', stageTop: 'ยอดนิยมตอนนี้',
+        listTitle: (n: number) => `เพลงทั้งหมด ${n} เพลง`,
+    },
+    en: {
+        title: 'Music', subtitle: 'Soundtracks you can use in articles. Preview the hook before you pick.',
+        suggest: 'Suggest a song', library: 'Library', mine: 'My suggestions',
+        search: 'Search songs or artists', sort: 'Sort by', popular: 'Popular', newest: 'Newest',
+        allMoods: 'All moods', used: (n: number) => `Used ${n}×`, play: 'Play hook',
+        emptyLib: 'No songs match these filters', emptyLibSub: 'Clear the filters, or suggest the song you want.',
+        emptyMine: 'You have not suggested any songs yet', emptyMineSub: 'Suggest a song and an admin will review it.',
+        pending: 'In review', approved: 'Approved', rejected: 'Not approved', reasonLabel: 'Reason',
+        loginHint: 'Log in to see the songs you suggested',
+        customRange: 'Custom range', hookStart: 'Start', hookEnd: 'End',
+        useCurrentTime: 'Use current time', pressPreviewFirst: 'Press ▶ preview first',
+        scrubHint: 'Scrub the video to a spot, then press ⏱ on "Start" or "End"',
+        rangeNote: (len: string) => `Length ${len} (3s – 2min) · applies to this article only, the track's hooks stay unchanged`,
+        clearSearch: 'Clear search',
+        searchSummary: (n: number, q: string) => `${n} ${n === 1 ? 'track' : 'tracks'} for “${q}”`,
+        searchEmpty: (q: string) => `No tracks match “${q}”`,
+        searchEmptyHint: 'Try a shorter word, check the spelling, or search by artist or mood.',
+        playHook: 'Play hook', len: 'Length',
+        lenWarn: 'Hooks should be 5–60 seconds',
+        hook: 'Hook',
+        seek: 'Seek',
+        fromStart: 'Play from start',
+        playSong: 'Play song', stageToday: 'Today’s pick', stageNow: 'Now playing', stageTop: 'Most popular right now',
+        listTitle: (n: number) => `All songs (${n})`,
+    },
+} as const
+
+export type MusicHomeT = (typeof musicHomeDict)[Locale]
+export const getMusicHomeDict = (l: Locale): MusicHomeT => musicHomeDict[l]
