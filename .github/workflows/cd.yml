@@ -78,10 +78,8 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 20
         environment: production
-        # link โปรเจกต์ Vercel จาก apps/web (Root Directory ว่าง) จึงต้องรัน vercel ที่นี่
-        defaults:
-            run:
-                working-directory: apps/web
+        # รัน vercel จาก root ของ repo (ไม่ตั้ง working-directory)
+        # โฟลเดอร์แอปกำหนดที่ Vercel project -> Settings -> General -> Root Directory = apps/web
         env:
             VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
             VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
