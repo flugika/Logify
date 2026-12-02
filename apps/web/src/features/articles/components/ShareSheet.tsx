@@ -223,7 +223,7 @@ export function ShareSheet({ open, onClose, slug, url, title, author, units, loc
 
     useEffect(() => {
         if (!open || !opts) return
-        const url = cardUrl(slug, opts, `&locale=${locale}`)
+        const url = cardUrl(slug, opts, `&locale=${locale}&pv=1`) // pv=1: พรีวิวย่อ — มีผลเฉพาะเมื่อเซิร์ฟเวอร์ตั้ง SHARE_RENDERER=native
         const stripRange = (k: string) => k.replace(/(^|&)(r|h|p)=[^&]*/g, '')
         const rangeOnly = prevKey.current !== '' && stripRange(prevKey.current) === stripRange(key)
         prevKey.current = key

@@ -283,16 +283,45 @@ async function coverData(url: string, W: number, H: number, blur = 6): Promise<s
     } catch { return null }
 }
 
+type NativeFont = { name: string; data: ArrayBuffer | Buffer; weight: 400 | 700; style: 'normal' }
+type ResvgMod = {
+    Resvg: new (svg: string, o: unknown) => { render(): { asPng(): Uint8Array } }
+    renderAsync?: (svg: string, o: unknown) => Promise<{ asPng(): Uint8Array }>
+}
+
+/**
+ * ทางเลือกที่เร็วกว่า (ต้องเปิดด้วย SHARE_RENDERER=native + ติดตั้ง satori และ @resvg/resvg-js):
+ * satori วาดเลย์เอาต์เป็น SVG ขนาดเต็มเหมือนเดิมทุกอย่าง แล้ว resvg แบบ native แรสเตอร์ + ย่อ/ขยายตามต้องการด้วย fitTo
+ * (เวกเตอร์จึงคมทั้ง 2× และพรีวิวย่อ ไม่ต้องใช้ transform) ล้มเหลวที่ใดก็ตาม ผู้เรียกจะถอยไปใช้ ImageResponse เดิม
+ */
+async function renderNative(node: unknown, W: number, H: number, outW: number, fonts: NativeFont[]): Promise<Uint8Array> {
+    const timing = process.env.SHARE_TIMING === '1'
+    const t0 = performance.now()
+    const [sat, resvg] = await Promise.all([import('satori'), import('@resvg/resvg-js')])
+    const satori = sat.default as unknown as (n: unknown, o: unknown) => Promise<string>
+    const svg = await satori(node, { width: W, height: H, fonts })
+    const t1 = performance.now()
+    const mod = resvg as unknown as ResvgMod
+    const o = { fitTo: { mode: 'width', value: outW }, font: { loadSystemFonts: false } }
+    // renderAsync รันนอกเธรดหลัก (ไม่บล็อกคำขออื่น); ไม่มีก็ใช้แบบ sync
+    const img = mod.renderAsync ? await mod.renderAsync(svg, o) : new mod.Resvg(svg, o).render()
+    const png = img.asPng()
+    if (timing) console.log(`[card-timing]   native satori ${Math.round(t1 - t0)}ms · resvg ${Math.round(performance.now() - t1)}ms · png ${(png.byteLength / 1024).toFixed(0)}KB · ${outW}px`)
+    return png
+}
+
 /** scale 2 = ดาวน์โหลดความละเอียด 2× (Plus): วาดเลย์เอาต์เดิมแล้วขยาย vector ก่อนแรสเตอร์ ตัวอักษรจึงคมจริง */
-export async function renderArticleCard(slug: string, o: ShareOptions, opt: { scale?: 1 | 2 } = {}): Promise<ArticleCardResult> {
+export async function renderArticleCard(slug: string, o: ShareOptions, opt: { scale?: 1 | 2; preview?: boolean } = {}): Promise<ArticleCardResult> {
     const scale = opt.scale === 2 ? 2 : 1
     const cust = o.bg === 'custom' ? customPalette(o.bc, o.bp, o.g1, o.g2) : null
     const paperLike = isPaperLike(o.layout)
     const theme: ShareOptions['theme'] = cust ? (cust.light ? 'light' : 'dark') : o.theme // พื้นสว่าง/มืดกำหนดสีตัวอักษรอัตโนมัติ
     // งานที่ไม่ขึ้นกับบทความ เริ่มพร้อม getArticle (เดิมรอทีละขั้น)
+    const T0 = performance.now()
     const pre = Promise.all([taxonomy(), loadFonts()])
     pre.catch(() => { }) // คำขอที่ถูกปฏิเสธก่อนใช้ผลจะไม่ทำให้เกิด unhandled rejection
     const a = await getArticle(slug) // กรองเฉพาะ published/public/ไม่ถูกลบ อยู่ใน getArticle แล้ว
+    const T1 = performance.now()
     if (!a) return { error: 'not_found' }
 
     const units = extractUnits(a.content)
@@ -314,6 +343,7 @@ export async function renderArticleCard(slug: string, o: ShareOptions, opt: { sc
     const fit = planFit(picked, o.kind, o.layout, o.z, breaks.size)
     if (!fit) return { error: 'too_long' }
 
+    const T2 = performance.now()
     const G = geometry(o.kind, o.layout)
     const { W, H, base, pad, record, wide, artSize, textW, textH, footer } = G
     const T = { ...tone(theme), ...(cust ? { bg: cust.bg } : {}) }
@@ -336,6 +366,9 @@ export async function renderArticleCard(slug: string, o: ShareOptions, opt: { sc
     const c3 = cust ? mix(cust.g1, cust.g2, 0.5) : accentOf(pal[2], theme)
     const g1 = cust?.g1 ?? c1, g2 = cust?.g2 ?? c2
 
+    if (process.env.SHARE_TIMING === '1') {
+        console.log(`[card-timing]   getArticle ${Math.round(T1 - T0)}ms · units+fit ${Math.round(T2 - T1)}ms · clip/taxonomy/fonts/cover ${Math.round(performance.now() - T2)}ms`)
+    }
     const serif = o.font === 'serif'
     const center = o.align === 'center'
     const music = o.music && clip ? `https://i.ytimg.com/vi/${clip.track.provider_track_id}/hqdefault.jpg` : null
@@ -514,19 +547,29 @@ export async function renderArticleCard(slug: string, o: ShareOptions, opt: { sc
             <div style={{ display: 'flex', position: 'absolute', left: 0, top: 0, width: W, height: H, transform: 'scale(2)', transformOrigin: 'top left' }}>{root}</div>
         </div>
     ) : root
+    const fontList: NativeFont[] = [
+        { name: 'Sans', data: sans, weight: 400, style: 'normal' },
+        { name: 'Sans', data: sansB, weight: 700, style: 'normal' },
+        { name: 'Serif', data: serifB, weight: 700, style: 'normal' },
+        { name: 'Serif', data: serifR, weight: 400, style: 'normal' },
+    ]
+    const cacheControl = process.env.NODE_ENV === 'production'
+        ? 'public, max-age=60, s-maxage=3600, stale-while-revalidate=600'
+        : 'no-store'
+    if (process.env.SHARE_RENDERER === 'native') {
+        try {
+            // เลย์เอาต์คิดที่ W×H เสมอ; ขนาดไฟล์ = 2× (HD) / 0.6× (พรีวิวในหน้าแชร์) / 1×
+            const outW = Math.round(W * (scale === 2 ? 2 : opt.preview ? 0.6 : 1))
+            const png = await renderNative(root, W, H, outW, fontList)
+            return { res: new Response(png as unknown as BodyInit, { headers: { 'Content-Type': 'image/png', 'Cache-Control': cacheControl } }) }
+        } catch (err) {
+            console.error('[article-card] native render failed → fallback to ImageResponse', err)
+        }
+    }
     const res = new ImageResponse(out, {
         width: W * scale, height: H * scale,
-        fonts: [
-            { name: 'Sans', data: sans, weight: 400, style: 'normal' },
-            { name: 'Sans', data: sansB, weight: 700, style: 'normal' },
-            { name: 'Serif', data: serifB, weight: 700, style: 'normal' },
-            { name: 'Serif', data: serifR, weight: 400, style: 'normal' },
-        ],
-        headers: {
-            'Cache-Control': process.env.NODE_ENV === 'production'
-                ? 'public, max-age=60, s-maxage=3600, stale-while-revalidate=600'
-                : 'no-store',
-        },
+        fonts: fontList,
+        headers: { 'Cache-Control': cacheControl },
     })
     return { res }
 }
