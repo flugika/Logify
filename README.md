@@ -1,4 +1,245 @@
+<div align="center">
+
 # Logify
+
+**Make room for words.**
+A place to write, read, feel, and connect.
+
+[![CI](https://github.com/flugika/Logify/actions/workflows/ci.yml/badge.svg)](https://github.com/flugika/Logify/actions/workflows/ci.yml)
+![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs)
+![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-3ecf8e?logo=supabase&logoColor=white)
+![Stripe](https://img.shields.io/badge/Stripe-Billing-635bff?logo=stripe&logoColor=white)
+![Status](https://img.shields.io/badge/status-MVP%20%C2%B7%20pre--launch-orange)
+
+</div>
+
+Logify is a bilingual (TH/EN) writing platform for people who want to spend their time writing, not chasing reach. Each piece can carry its own **soundtrack** (with a chosen hook range), a **mood**, a **cover**, and a link to a **book** the author has published. Readers discover work by *feeling*, and every article can be shared as a link, a quote card, or a profile card.
+
+> **Status:** MVP, in pre-launch hardening. Solo, full-stack project: product, UX, frontend, database, security, billing, and CI/CD.
+> **Last reviewed:** 2026-12-01
+
+---
+
+## Contents
+
+[At a glance](#at-a-glance) · [Why Logify](#why-logify) · [Features](#features) · [Tech stack](#tech-stack) · [Architecture](#architecture) · [Engineering highlights](#engineering-highlights) · [Security](#security) · [Quality](#quality) · [Getting started](#getting-started) · [Configuration](#configuration) · [Deployment](#deployment) · [Roadmap](#roadmap) · [Documentation](#documentation) · [Project structure](#project-structure)
+
+## At a glance
+
+| | |
+|---|---|
+| **Languages** | Thai and English, routed as `/th` and `/en`; article content keeps the author's language |
+| **Data layer** | 74 versioned SQL migrations, 52 tables, 157 functions, RLS on every table |
+| **Tests** | ~146 test files: unit, component, and DB integration against a real local Supabase |
+| **Security audit** | Automated static, dependency, and live-DB audit; latest report has no critical, high, medium, or low findings |
+| **Delivery** | GitHub Actions CI, then CD with migration dry run, manual approval gate, and Vercel production deploy |
+| **Monetization** | Creator Plus subscription (Stripe: card and PromptPay), feature-flag driven entitlements |
+
+## Why Logify
+
+Most content platforms optimize for engagement. Logify optimizes for the **experience** of writing and reading:
+
+- **Sound and mood are part of the story.** Attach a YouTube track and the exact segment that plays, and tag how the piece feels.
+- **Sharing is a first-class feature.** Pick the lines you want to share, like selecting lyrics on Spotify, and export them as a card.
+- **Writers can be supported.** Articles link to books the author sells. Author subscriptions and checkout come after launch.
+
+## Features
+
+**Writing**
+- TipTap editor stored as JSON and rendered by our own renderer (no raw HTML). Custom blocks: dialogue, chat bubbles, scene break, figure. Marks: theme-safe text color and highlight.
+- Drafts, 21:9 cover cropping, writing goal, automatic language detection, scheduled publishing and series (Plus).
+
+**Music**
+- YouTube embeds with `start`/`end` hook ranges; audio is never stored by Logify.
+- Anyone can suggest a song; moderators review before it enters the library. Authors can publish with a pending song that appears once approved.
+- Embed availability re-checks, a daily vinyl pick, and search that finds articles by song.
+
+**Mood, category, and discovery**
+- Two separate axes: *category* (what it is) and *mood* (how it feels).
+- Feeds: Trending, Latest, Following, and a personalized For You built from reading behavior (user can opt out and reset).
+
+**Community**
+- Like, save, follow; in-app and Web Push notifications; reports with an admin queue; support desk.
+
+**Sharing**
+- Open Graph metadata for LINE and Facebook, quote cards, profile cards, size presets, line selection, short links with source tracking.
+- Plus: custom backgrounds, multi-range selection, premium layouts, 2x export, saved presets.
+
+**Books**
+- Book entities with reference price, buy links restricted to an allow-list of shop domains, up to three books per article.
+
+**Platform**
+- Light, dark, and system themes (favicon follows the theme), bilingual UI, legal gates with recorded terms version, staff dashboards and queues.
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Framework | Next.js 15 (App Router, server actions), React 19, TypeScript (strict) |
+| Styling | Tailwind CSS 3, CSS variable theme tokens, Lenis smooth scroll |
+| Editor | TipTap 3 (ProseMirror) |
+| Backend | Supabase: Postgres, Auth, Storage, Realtime, `pg_cron`, `pg_net` |
+| Payments | Stripe Checkout, Billing portal, webhooks |
+| Notifications | Web Push (VAPID), Supabase Realtime |
+| Bot protection | Cloudflare Turnstile |
+| Images | `react-easy-crop` (client crop), Next.js OG image routes for cards |
+| Testing | Vitest 5 (node, jsdom, and db projects), Testing Library |
+| CI/CD | GitHub Actions, Vercel CLI |
+| Tooling | pnpm 12 workspaces, Node 22, ESLint 9 |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser] --> M[Edge middleware<br/>locale, session refresh, login gate]
+  M --> S[Next.js server<br/>pages, actions, route handlers]
+  S -->|user JWT, RLS applies| DB[(Supabase Postgres)]
+  ST[Stripe] -->|signed webhook| S
+  S -->|service role, narrow wrappers| DB
+  PGC[pg_cron] --> DB
+  PGC -->|pg_net, Bearer secret| S
+  S --> WP[Web Push]
+```
+
+The database is the authority: the app checks rights to give good UX, and Postgres enforces them again. Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the data model, security model, entitlements, billing, notifications, trending, and background jobs.
+
+## Engineering highlights
+
+- **Entitlements, not plan names.** Code asks "does this user have feature `x`?"; the database resolves plans, subscriptions, grace periods, and per-user overrides in one place and fails closed.
+- **One access registry** shared by middleware and page guards; middleware checks only that a session exists (no database hit), and roles and features are enforced in layouts, actions, and RLS.
+- **Registries with tests that bite.** Notification types, feature icons, and copy are typed registries. Tests parse the SQL migration and assert the database emits exactly the registered types.
+- **Trending in Postgres.** A 7-day weighted score with 48-hour half-life decay, a cold-start bonus, and a dead band that stops rankings from flickering.
+- **Idempotent billing.** The webhook re-fetches the subscription from Stripe on every event, so duplicate or out-of-order events converge to the same state.
+- **Signed share cards.** Crawlers cannot log in, so Plus card options are authorized by an HMAC on the URL, verified in constant time.
+- **Theme-safe rich text.** Writers choose among six color tokens, never hex, so contrast holds in light and dark.
+
+## Security
+
+- RLS on every table; default privileges revoked so new objects are not exposed; client-callable functions are snapshot-tested.
+- `SECURITY DEFINER` functions pin `search_path` and never trust a caller-supplied user id; anonymous actions go through service-role wrappers.
+- Rate limits enforced in the database, upload validation, Turnstile on auth forms, allow-listed push endpoints, prototype-pollution guard on article JSON.
+- Security headers in place (HSTS, frame denial, referrer and permissions policies). CSP is deployed in report-only mode and is on the roadmap to enforce.
+- `pnpm security:full` runs the audit locally and writes `docs/security-report.md`.
+
+Details and trade-offs are in [`docs/architecture.md`](docs/architecture.md#4-security-model) and [known limitations](docs/architecture.md#14-known-limitations-and-trade-offs). Please report vulnerabilities privately (see [CONTRIBUTING](CONTRIBUTING.md#security)).
+
+## Quality
+
+- **Test projects:** node and dom (fast, no database) and db (real local Supabase, serial, ...).
+- **Not yet covered:** browser-level end-to-end tests (Playwright). Critical flows are currently verified at the logic, component, and database layers, plus manual checks. E2E for sign-up, publish, share, and checkout is planned.
+- **Coverage gates** on logic (80% lines, functions, statements; 75% branches) for `src/lib`, feature `lib` folders, API routes, and middleware.
+- **CI** runs typecheck, lint, tests, a production build with dummy env, DB tests with a live security audit, and a static security audit; a weekly scheduled run catches new dependency advisories. One `ci-ok` job is the single required check.
+- Test plans and findings are versioned in `docs/`.
+
+## Getting started
+
+Requirements: Node 22, pnpm 12, Docker, and the [Supabase CLI](https://supabase.com/docs/guides/cli).
+
+```bash
+git clone https://github.com/flugika/Logify.git
+cd Logify
+pnpm install
+
+supabase start                                   # local Postgres + Auth; applies migrations
+cp apps/web/.env.example apps/web/.env.local     # fill in values from `supabase status`
+pnpm --filter ./apps/web dev                     # http://localhost:3000 -> /th or /en
+```
+
+Common commands, run from `apps/web`:
+
+| Command | Purpose |
+|---|---|
+| `pnpm dev` / `build` / `start` | Run, build, serve |
+| `pnpm typecheck` / `pnpm lint` | Static checks |
+| `pnpm test` / `test:watch` | Unit and component tests |
+| `pnpm test:db` / `test:all` | DB tests against local Supabase (port 54322) / everything |
+| `pnpm security` / `security:db` / `security:full` | Security audit levels |
+| `pnpm embeds` / `embeds:all` | Re-check YouTube embeddability |
+| `pnpm vapid` | Generate Web Push keys |
+
+From the repository root, `pnpm tree` refreshes the project tree at the bottom of this README.
+
+Stripe test-mode walkthrough: [`docs/stripe-test-guide.md`](docs/stripe-test-guide.md). Create the four test prices with `node apps/web/scripts/stripe-setup.mjs`.
+
+## Configuration
+
+Copy [`apps/web/.env.example`](apps/web/.env.example); every variable is documented there.
+
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase client |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only privileged client |
+| `NEXT_PUBLIC_SITE_URL` | Absolute URLs for OG, share links, Stripe return |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Captcha |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Billing |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push |
+| `CRON_SECRET` | Bearer secret for `/api/cron/*` |
+| `YOUTUBE_API_KEY` | Track metadata and embed checks |
+| `SHARE_SIGN_SECRET`, `SHARE_STATS_SALT`, `SUPPORT_HASH_SALT` | Card signing and privacy-preserving hashes |
+
+Storage URLs are environment-specific and live in the `app_config` table (`storage_public_base`); set it per environment after migrating.
+
+## Deployment
+
+| Stage | What happens |
+|---|---|
+| Pull request | CI: typecheck, lint, tests, build, DB tests, security audit |
+| Merge to `main` | CI runs again; on success, CD starts |
+| CD: plan | `supabase db push --dry-run` reports pending migrations |
+| CD: migrate | Only if migrations are pending; requires approval on the `production-db` environment |
+| CD: deploy | `vercel build` and `vercel deploy --prebuilt --prod` |
+
+Scheduled work: Vercel cron purges expired deleted articles daily; `pg_cron` handles trending, reading profiles, notification cleanup, and the per-minute push dispatcher. See [background jobs](docs/architecture.md#12-background-jobs).
+
+## Roadmap
+
+✅ done · 🚧 in progress · 🔜 next · 💡 proposed
+
+**P0, before public launch**
+- ✅ Reports and moderation, books, RLS and security review, critical-flow tests, CI/CD, backups tested, legal policies, notifications, support desk, For You, song search
+- 🚧 Production Stripe go-live (business verification, live restricted key, rerun price setup)
+- 🔜 Error monitoring and a documented rollback procedure
+- 🔜 Feature flag for the subscription plan and features
+- 🔜 Promote CSP from report-only to enforced
+
+**P1, launch window**
+- ✅ Per-article statistics, read progress, book cards, trending review
+- 🔜 Playwright E2E for critical flows (sign-up and login, write and publish, like and follow, share, Plus checkout)
+- 🔜 Verify share links and OG previews on LINE and Facebook
+- 🔜 Comments on articles
+- 🔜 AI mood suggestion (button-triggered, cached by content hash)
+- 🔜 Unified audit trail (`support_events` and `moderation_log` share `(actor, action, target, at)`, exposed as `admin_audit`)
+- 🔜 Article review workflow
+
+**Creator Plus: doing more** (each ships as a new feature key)
+- ✅ Scheduling, series, collections, workspaces, profile customization, premium typography, analytics, advanced share tools, stats digest notification
+- 💡 Deeper writer insights, AI-assist quota, version history, more theme-safe colors, pinned article and featured book
+- 💡 Priority song review, more hook presets, PDF/EPUB export, more card templates
+- 💡 Subscriber-only articles and early access (with MVP 2)
+
+**P2, after launch**
+- Author leaderboard, advanced analytics, author subscriptions and paywall, book checkout and payout, notification preferences, pgvector similarity and mood-to-music matching
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [`docs/architecture.md`](docs/architecture.md) | Data model, RLS, entitlements, billing, notifications, trending, jobs, decisions, limitations |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Setup, conventions, migrations, tests, PR checklist |
+| [`docs/stripe-test-guide.md`](docs/stripe-test-guide.md) | End-to-end subscription testing |
+| [`docs/security-report.md`](docs/security-report.md) | Latest audit output |
+| [`docs/test-findings.md`](docs/test-findings.md) | Open and closed test findings |
+| `docs/Logify___Test_Plan__*.md` | Test plan versions |
+
+## License
+
+TBD
+
+## Project structure
+
+This tree is generated by `pnpm tree` (`apps/web/scripts/tree.mjs`). It rewrites only the inside of the block below, so do not edit it by hand.
 
 ```
 Logify
@@ -648,16 +889,11 @@ Logify
 │     │  └─ mocks
 │     │     ├─ supabase.test.ts
 │     │     └─ supabase.ts
-│     ├─ .gitignore
-│     ├─ cov.txt
+│     ├─ .env.example
 │     ├─ eslint.config.mjs
 │     ├─ next.config.mjs
 │     ├─ package.json
-│     ├─ patch-security-audit-2.mjs
-│     ├─ patch-security-audit.mjs
 │     ├─ postcss.config.mjs
-│     ├─ README.md
-│     ├─ README.txt
 │     ├─ tailwind.config.ts
 │     ├─ tsconfig.json
 │     ├─ vercel.json
@@ -674,9 +910,7 @@ Logify
 │  ├─ Logify___Test_Plan__Vitest___Playwright__v1.2.md
 │  ├─ security-report.json
 │  ├─ security-report.md
-│  ├─ stripe-test-guide.md
-│  ├─ test-findings-batch8.md
-│  └─ test-findings.md
+│  └─ stripe-test-guide.md
 ├─ supabase
 │  ├─ migrations
 │  │  ├─ 20261021000000_init_schema.sql
