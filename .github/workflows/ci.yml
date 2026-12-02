@@ -108,11 +108,45 @@ jobs:
         working-directory: .
         run: supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector
 
+      # ให้ stack เริ่มนิ่งก่อน และยืนยันว่า Postgres ไม่ restart ระหว่างรอ
+      - name: Wait for Postgres to settle
+        working-directory: .
+        run: |
+          c=$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n1)
+          echo "DB container: $c"
+          before=$(docker inspect -f '{{.RestartCount}}' "$c")
+          for i in $(seq 1 10); do
+            docker exec "$c" pg_isready -U postgres -h 127.0.0.1 || exit 1
+            sleep 1
+          done
+          after=$(docker inspect -f '{{.RestartCount}}' "$c")
+          echo "restarts before=$before after=$after"
+          [ "$before" = "$after" ] || { echo "Postgres restarted while idle"; exit 1; }
+
+      # serial: ตัดตัวแปร connection ชนกัน 8 ไฟล์พร้อมกันบน DB เดียว
       - name: DB tests
-        run: pnpm test:db
+        run: pnpm test:db --no-file-parallelism
 
       - name: Security audit (live local DB)
         run: pnpm security:db
+
+      - name: Diagnostics (on failure)
+        if: failure()
+        working-directory: .
+        run: |
+          echo "=== containers ==="
+          docker ps -a --format 'table {{.Names}}\t{{.Status}}'
+          echo "=== memory ==="
+          free -m || true
+          sudo dmesg 2>/dev/null | grep -iE 'oom|killed process' | tail -20 || true
+          for c in $(docker ps -a --format '{{.Names}}' | grep '^supabase_db_'); do
+            echo "=== $c ==="
+            docker inspect -f 'OOMKilled={{.State.OOMKilled}} ExitCode={{.State.ExitCode}} Restarts={{.RestartCount}} StartedAt={{.State.StartedAt}}' "$c"
+            echo "--- crash / termination lines ---"
+            docker logs "$c" 2>&1 | grep -iE 'FATAL|terminated by signal|terminating connection|server process|crash|PANIC|out of memory' | tail -40 || true
+            echo "--- last 300 lines ---"
+            docker logs --tail 300 "$c" 2>&1
+          done
 
       - name: Upload report
         if: always()
@@ -160,7 +194,15 @@ jobs:
       run:
         working-directory: .
     steps:
-      - run: |
-          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "true" ]; then
-            echo "CI failed"; exit 1
-          fi
+      - name: Summarize
+        env:
+          QUALITY: ${{ needs.quality.result }}
+          DB: ${{ needs.db.result }}
+          SECURITY: ${{ needs.security.result }}
+        run: |
+          echo "quality=$QUALITY db=$DB security=$SECURITY"
+          for r in "$QUALITY" "$DB" "$SECURITY"; do
+            case "$r" in
+              failure|cancelled) echo "CI failed"; exit 1 ;;
+            esac
+          done
