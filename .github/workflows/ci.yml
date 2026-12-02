@@ -100,6 +100,9 @@ jobs:
       # (ดู log: "terminated by signal 11") จึงใช้ latest ที่เคยผ่าน
       # TODO: ใส่เลขเวอร์ชันของรัน 59b3c49 เมื่อทราบ เพื่อ pin ให้ deterministic
       - uses: supabase/setup-cli@v1
+        env:
+          # หา "latest" ต้องเรียก GitHub API; ใส่ token กัน rate limit (ยังไม่ได้ยืนยันว่า action อ่านตัวแปรนี้)
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           version: latest
 
