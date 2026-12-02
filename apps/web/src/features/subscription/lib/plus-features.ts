@@ -28,7 +28,7 @@ export const FEATURE_ICON: Record<FeatureKey, IconName> = {
   'share.layouts': 'grid',
   'share.hd': 'sparkles',
   'share.presets': 'bookmarkPlus',
-    'notify.digest_stats': 'chart',
+  'notify.digest_stats': 'chart',
 }
 
 /** สามฟีเจอร์เด่นที่โชว์เป็นชิปใต้พาดหัว */

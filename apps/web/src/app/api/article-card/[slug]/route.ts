@@ -17,7 +17,11 @@ const ERR = { not_found: 404, bad_range: 400, too_long: 422, stale: 409 } as con
  * - ทุกพารามิเตอร์ถูก validate ใน parseOptions; ข้อความจำกัดด้วยเพดานตัวอักษรต่อขนาด
  * - จำกัดความถี่ต่อผู้เรียก (นับที่ DB): พรีวิว 60/นาที · ดาวน์โหลด 12/นาที · 2× 5/นาที · og 120/นาที → เกิน = 429 + Retry-After
  */
+// ตั้ง SHARE_TIMING=1 ใน .env.local เพื่อดูว่าแต่ละขั้นกินกี่ ms (ปิดอยู่ตามค่าเริ่มต้น ไม่กระทบผลลัพธ์)
+const TIMING = process.env.SHARE_TIMING === '1'
+
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+    const t0 = performance.now()
     const { slug: rawSlug } = await params
     // DB เก็บ slug เป็น NFC เสมอ (CHECK slug = NORMALIZE(slug, NFC)); ลิงก์ที่พิมพ์/คัดลอกจากบางระบบอาจเป็น NFD
     // ทำให้เป็น NFC ก่อนใช้ทั้งค้นหาและตรวจลายเซ็น (ลายเซ็นผูกกับสตริง slug)
@@ -54,18 +58,30 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
 
     // กัน spam: ตรวจก่อนเรนเดอร์ (satori กิน CPU) — หลังเช็กสิทธิ์ เพื่อไม่ให้คำขอที่ถูกปฏิเสธมากินโควตา
     const scope: LimitScope = isOg ? 'og' : hd ? 'hd' : sp.get('dl') === '1' ? 'download' : 'preview'
+    const t1 = performance.now()
     const wait = await rateHit(scope)
+    const t2 = performance.now()
     if (wait) return new NextResponse('rate_limited', { status: 429, headers: { 'Retry-After': String(wait), 'Cache-Control': 'no-store' } })
 
     let r: Awaited<ReturnType<typeof renderArticleCard>>
     try {
-        r = await renderArticleCard(slug, opts, { scale: hd ? 2 : 1 })
+        r = await renderArticleCard(slug, opts, { scale: hd ? 2 : 1, ...(scope === 'preview' && sp.get('pv') === '1' ? { preview: true } : {}) })
         // รูปพรีวิว (กว้าง 1200×630) เล็กเกินสำหรับ Paper/Chat/Polaroid กับข้อความยาว → ถอยไปใช้ layout quote แทนการไม่มีรูป
         if (isOg && 'error' in r && r.error === 'too_long' && opts.layout !== 'quote') r = await renderArticleCard(slug, { ...opts, layout: 'quote' })
     } catch (err) {
         // เรนเดอร์ล้ม (satori/ฟอนต์/DB) → ตอบ 500 แบบควบคุมได้ ไม่เผยรายละเอียด และไม่ให้ CDN แคชความล้มเหลว
         console.error('[article-card] render failed', slug, err)
         return new NextResponse('render_failed', { status: 500, headers: { 'Cache-Control': 'no-store' } })
+    }
+    if (TIMING) {
+        const t3 = performance.now()
+        console.log(`[card-timing] pre-rate ${Math.round(t1 - t0)}ms (link/plus) · rateHit ${Math.round(t2 - t1)}ms · renderArticleCard ${Math.round(t3 - t2)}ms · total-before-raster ${Math.round(t3 - t0)}ms`)
+    }
+    if (TIMING && !('error' in r)) {
+        // ImageResponse วาดตอนอ่าน body: อ่านสำเนาหนึ่งชุดเพื่อวัดเวลาแรสเตอร์จริง + ขนาดไฟล์ (เฉพาะตอนเปิด SHARE_TIMING)
+        const t4 = performance.now()
+        const bytes = (await r.res.clone().arrayBuffer()).byteLength
+        console.log(`[card-timing] raster+encode ${Math.round(performance.now() - t4)}ms · png ${(bytes / 1024).toFixed(0)}KB`)
     }
     if ('error' in r) return new NextResponse(r.error, { status: ERR[r.error] })
 

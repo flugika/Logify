@@ -20,6 +20,8 @@ const CSP_HEADER = 'Content-Security-Policy-Report-Only'
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false, // HDR-powered-by: ไม่ส่ง X-Powered-By: Next.js
+  // ตัววาดการ์ดแบบ native (SHARE_RENDERER=native): โมดูล .node ต้องไม่ถูก bundle — ปลอดภัยแม้ยังไม่เปิดใช้ (ไม่มีผลถ้าไม่ได้ import)
+  serverExternalPackages: ['@resvg/resvg-js'],
   async rewrites() {
     return [{ source: '/:locale(th|en)/@:username', destination: '/:locale/u/:username' }]
   },

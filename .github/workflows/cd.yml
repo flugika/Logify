@@ -38,7 +38,7 @@ jobs:
 
             - uses: supabase/setup-cli@v1
               with:
-                  version: latest
+                  version: 2.101.0
 
             - name: Link project
               run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
@@ -66,7 +66,7 @@ jobs:
 
             - uses: supabase/setup-cli@v1
               with:
-                  version: latest
+                  version: 2.101.0
 
             - run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
             - run: supabase db push --yes
