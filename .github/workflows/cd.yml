@@ -41,7 +41,7 @@ jobs:
                   version: 2.101.0
 
             - name: Link project
-              run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
+              run: supabase link --project-ref "$SUPABASE_PROJECT_ID" --debug
 
             - name: Dry run
               id: dry
