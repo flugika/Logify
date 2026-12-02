@@ -96,9 +96,12 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
+      # 2.101.0 ดึง Postgres image ที่ segfault เมื่อเรียก function โดย role ไม่มีสิทธิ์ EXECUTE
+      # (ดู log: "terminated by signal 11") จึงใช้ latest ที่เคยผ่าน
+      # TODO: ใส่เลขเวอร์ชันของรัน 59b3c49 เมื่อทราบ เพื่อ pin ให้ deterministic
       - uses: supabase/setup-cli@v1
         with:
-          version: 2.101.0
+          version: latest
 
       - name: Install
         working-directory: .
@@ -123,9 +126,8 @@ jobs:
           echo "restarts before=$before after=$after"
           [ "$before" = "$after" ] || { echo "Postgres restarted while idle"; exit 1; }
 
-      # serial: ตัดตัวแปร connection ชนกัน 8 ไฟล์พร้อมกันบน DB เดียว
       - name: DB tests
-        run: pnpm test:db --no-file-parallelism
+        run: pnpm test:db
 
       - name: Security audit (live local DB)
         run: pnpm security:db
