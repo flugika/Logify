@@ -22,13 +22,13 @@
     "HDR-csp-unsafe-inline"
   ],
   "actionFilesReviewed": {
-    "features/errors/lib/admin-actions.ts": "e2d21faf3f0b02cf",
-    "features/articles/lib/actions.ts": "c39fef7dbfc1fb9f",
+    "features/articles/lib/actions.ts": "865bc28eb7a8b673",
     "features/articles/lib/share/share-actions.ts": "e6eca24c50320c6f",
     "features/articles/lib/view-stats.ts": "88694c9ff9808d22",
-    "features/auth/lib/auth.ts": "acfdc3fb800c6dbe",
-    "features/auth/lib/reset.ts": "84c2bb84b581169b",
+    "features/auth/lib/auth.ts": "a338b168424c788f",
+    "features/auth/lib/reset.ts": "43acc1c021615f21",
     "features/engagement/lib/actions.ts": "8cae59ee88c83539",
+    "features/errors/lib/admin-actions.ts": "e2d21faf3f0b02cf",
     "features/music/lib/admin.ts": "85c6d274e642104f",
     "features/notifications/lib/actions.ts": "9d3e25c000233831",
     "features/profile/lib/actions.ts": "53918d31c97f43de",

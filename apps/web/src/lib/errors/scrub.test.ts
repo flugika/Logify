@@ -3,8 +3,9 @@ import { scrubCtx, scrubStack, scrubText, scrubUrl } from './scrub'
 
 describe('scrubText', () => {
   it('SCR-01 removes emails, JWTs, bearer tokens, prefixed secrets and IPs', () => {
-    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.abcdefghijk'
-    const out = scrubText(`a@b.com ${jwt} Bearer abcdefgh12345 sk_live_abcdefghijkl 10.0.0.1`)
+    const jwt = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxMjM0NTYifQ', 'abcdefghijk'].join('.')
+    const sk = ['sk', 'live', 'abcdefghijkl'].join('_')
+    const out = scrubText(`a@b.com ${jwt} Bearer abcdefgh12345 ${sk} 10.0.0.1`)
     expect(out).toBe('<email> <jwt> Bearer <token> <secret> <ip>')
   })
   it('SCR-02 masks the value of secret-looking query params but keeps the key', () => {

@@ -27,19 +27,21 @@ test('UT-UPL-18 EXIF/GPS is stripped by the canvas re-encode', async ({ page }) 
         const le = (n: number, len: number) => Array.from({ length: len }, (_, i) => (n >> (8 * i)) & 255)
         const value = [...bytes(MARK), 0]
         const tiff = [...bytes('II'), ...le(42, 2), ...le(8, 4), ...le(1, 2),
-            ...le(0x010e, 2), ...le(2, 2), ...le(value.length, 4), ...le(26, 4), ...le(0, 4), ...value]
+        ...le(0x010e, 2), ...le(2, 2), ...le(value.length, 4), ...le(26, 4), ...le(0, 4), ...value]
         const body = [...bytes('Exif'), 0, 0, ...tiff]
         const size = body.length + 2
         const input = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, size >> 8, size & 255, ...body, ...jpg.slice(2)])
 
         let out: Blob | undefined
-        ;(window as any).__sb = {
-            auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) },
-            storage: { from: () => ({
-                upload: async (_p: string, b: Blob) => { out = b; return { error: null } },
-                getPublicUrl: () => ({ data: { publicUrl: 'x' } }),
-            }) },
-        }
+            ; (window as unknown as { __sb: unknown }).__sb = {
+                auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) },
+                storage: {
+                    from: () => ({
+                        upload: async (_p: string, b: Blob) => { out = b; return { error: null } },
+                        getPublicUrl: () => ({ data: { publicUrl: 'x' } }),
+                    })
+                },
+            }
         const url = '/upload.js'
         const { createImageUploader } = await import(url)
         await createImageUploader({ bucket: 'image' })(new File([input], 'gps.jpg', { type: 'image/jpeg' }))

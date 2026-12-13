@@ -1,2 +1,4 @@
 2907932c3e2ce218010384a17981cfd83066c963:.github/workflows/ci.yml:generic-api-key:70
 0a104d0e6d8a5407852ca55ca7bb45164aa9ee44:backend/middlewares/authorizes.go:generic-api-key:30
+74e8568c965655d81487bfdc2714c98ea274431f:apps/web/src/lib/errors/scrub.test.ts:jwt:6
+74e8568c965655d81487bfdc2714c98ea274431f:apps/web/src/lib/errors/scrub.test.ts:stripe-access-token:7

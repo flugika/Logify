@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-12 16:17:06 UTC",
+  "generatedAt": "2026-12-13 08:36:41 UTC",
   "counts": {
     "critical": 0,
     "high": 0,
     "medium": 0,
-    "low": 1,
+    "low": 0,
     "info": 6
   },
   "checks": [
@@ -219,7 +219,7 @@
       "note": ""
     },
     {
-      "name": "unit-security: 2925/2946 passed, 21 todo",
+      "name": "unit-security: 2954/2954 passed",
       "status": "ran",
       "note": ""
     },
@@ -245,35 +245,6 @@
     }
   ],
   "findings": [
-    {
-      "id": "TEST-unit-security-todo",
-      "sev": "low",
-      "title": "21 todo tests in unit-security = coverage not written yet",
-      "detail": "Shown as \"ok\" in the table but nothing is checked.",
-      "files": [
-        "apps/web/src/lib/search.test.ts > readQuery UT-SRCH-05 slicing Thai query mid-consonant+vowel/tone mark (should slice by grapheme like F-04)",
-        "apps/web/src/lib/auth/safe-next.test.ts > safeNext UT-NEXT-10 decide whether /th/login and /th/signup fall back to the locale home",
-        "apps/web/src/lib/images/upload.test.ts > createImageUploader: path และอัปโหลด UT-UPL-18 EXIF/GPS stripped (re-encoded via canvas) -> verify with Playwright + real image file; bucket policies tested in DB test",
-        "apps/web/src/app/api/article-view/route.test.ts > POST /api/article-view IT-VIEW-17 (P3) reads full body before checking length; should check content-length first (verify in Playwright/k6)",
-        "apps/web/src/app/auth/callback/route.test.ts > GET /auth/callback: error handling IT-CB-13 en locale users are always sent to /th because route passes hardcoded locale (policy)",
-        "apps/web/src/app/auth/callback/route.test.ts > GET /auth/callback: error handling IT-CB-14 token_hash+type links (verifyOtp) and error/error_description params are unhandled",
-        "apps/web/src/features/articles/lib/actions.test.ts > saveArticle: pending decisions IT-ART-58 (F-NEW-07) after create/update/delete the actions never call revalidatePath/revalidateTag: confirm pages are dynamic, otherwise assert revalidatePath(`/${locale}/…`) (mock next/cache)",
-        "apps/web/src/features/articles/lib/queries.test.ts > getArticle (IT-ARTQ-07) IT-ARTQ-07 react.cache dedupes two calls in one request (needs a React server runtime; cover with E2E / a render test)",
-        "apps/web/src/features/articles/lib/queries.test.ts > getArticlesByUser (IT-ARTQ-08) IT-ARTQ-08 / F-NEW-16: an author with 201+ stories is counted correctly on the profile and share card (needs a count query; see OGC-PROF-05)",
-        "apps/web/src/features/books/lib/shops.test.ts > normalizeUrl UT-BOOK-05 (P3) schemeless host:port (amazon.com:443/x) is parsed as scheme and rejected -> verify browser behavior before deciding",
-        "apps/web/src/features/books/lib/shops.test.ts > parsePrice UT-BOOK-20 (policy) \"249,50\" (comma decimal locales) is silently parsed as 24950",
-        "apps/web/src/features/auth/lib/auth.test.ts > login: Supabase error mapping & failure paths IT-AUTH-24 timing: nonexistent username responds faster than wrong password (skips signIn)",
-        "apps/web/src/features/auth/lib/reset.test.ts > requestPasswordReset: hardening (rev 2) and open items IT-RESET-22 headers missing => every visitor shares reset:ip:unknown (10/h) = global lock-out; decide spec (same issue as IT-AUTH-23)",
-        "apps/web/src/features/music/lib/parse-title.test.ts > parseTitle UT-TITLE-11 \"feat.\" / \"ft.\" handling: confirm the expected artist/song split with the product owner",
-        "apps/web/src/features/music/lib/parse-title.test.ts > parseTitle UT-TITLE-12 legit \"(Live at ...)\" in the song name is currently stripped by the noise regex: decide expected behaviour",
-        "apps/web/src/features/music/lib/youtube.test.ts > parseYouTubeId UT-YT-05 decide whether http:// (non-TLS) links are accepted; DB/UI spec needed",
-        "apps/web/src/app/api/article-card/[slug]/route.test.ts > GET /api/article-card/[slug] IT-ACARD-15 (spec needed) anonymous ?c= lookups are rate limited too (today only the render is)",
-        "apps/web/src/app/api/profile-card/[username]/route.test.ts > GET /api/profile-card/[username] IT-PCARD-08 (spec needed) rate limit / canonical query string for the profile card, like article-card has",
-        "apps/web/src/features/articles/lib/share/share-entitlement.test.ts > getShareEntitlements SEC-SEN-08: SHARE_PLUS_OPEN is ignored when NODE_ENV=production (needs product decision)",
-        "apps/web/src/features/articles/lib/share/share-fit.test.ts > fillOf / totalHeight UT-FIT-20 Thai text: calibrate the per-character width estimate (CHAR = 0.54) against a rendered card; E2E visual check"
-      ],
-      "more": 1
-    },
     {
       "id": "XSS-dangerouslySetInnerHTML-static",
       "sev": "info",
