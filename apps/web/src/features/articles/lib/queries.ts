@@ -5,6 +5,7 @@ import { getCurrentUserId } from '@/lib/auth/session'
 import { Locale } from '@/lib/i18n'
 import { Article, TipTapNode } from '../types'
 import type { User } from '@/features/profile/types'
+import { safeTail } from '@/lib/safe-cut'
 
 export type FeedTab = 'foryou' | 'trending' | 'latest' | 'following'
 /** limit: จำนวนสูงสุดที่ต้องการ (ไม่ใส่ = FEED_LIMIT) */
@@ -37,6 +38,9 @@ type Sb = Awaited<ReturnType<typeof createClient>>
 type Row = Record<string, any>
 
 const LIVE = { status: 'published', visibility: 'public' } as const
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const MAX_IN_IDS = 100 // .in() ยาวเกินทำ URL ยาวเกิน (เหมือน FOR_YOU_POOL)
 
 // ลิสต์ไม่ดึง content: ใส่เอกสารว่างไว้กันโค้ดที่อ่าน a.content แล้วพัง
 const EMPTY_DOC = { type: 'doc', content: [] }
@@ -88,9 +92,10 @@ const idBySlug = async (sb: Sb, table: 'categories' | 'moods', slug: string) => 
 const followingIds = async (sb: Sb): Promise<string[]> => {
     const uid = await getCurrentUserId()
     if (!uid) return []
-    const { data, error } = await sb.from('follows').select('following_id').eq('follower_id', uid)
+    const { data, error } = await sb.from('follows').select('following_id').eq('follower_id', uid).limit(MAX_IN_IDS)
     if (error) throw error
-    return (data ?? []).map((r) => r.following_id as string)
+    // เพดาน 100 กัน URL ยาว (ผู้ใช้ที่ follow เกิน 100 ต้องทำ RPC ฝั่ง DB ภายหลัง)
+    return (data ?? []).map((r) => r.following_id as string).slice(0, MAX_IN_IDS)
 }
 
 // ---------- For you ----------
@@ -130,7 +135,8 @@ async function getForYou(sb: Sb, f: FeedFilter, limit: number): Promise<Article[
 // ---------- Feed ----------
 export async function getFeed(f: FeedFilter): Promise<Article[]> {
     const sb = await createClient()
-    const limit = Math.min(Math.max(1, f.limit ?? FEED_LIMIT), FEED_LIMIT)
+    const n = Number(f.limit ?? FEED_LIMIT)
+    const limit = Number.isFinite(n) ? Math.min(Math.max(1, n), FEED_LIMIT) : FEED_LIMIT
 
     if (f.tab === 'foryou') {
         const picked = await getForYou(sb, f, limit)
@@ -210,11 +216,26 @@ export async function getArticlesByUser(username: string, limit: number = USER_L
         .match(LIVE)
         .is('deleted_at', null)
         .eq('author.username', username)
+        .is('author.deleted_at', null)
         .order('published_at', { ascending: false })
         .limit(Math.min(limit, USER_LIMIT))
         .returns<Row[]>()
     if (error) throw error
     return (data ?? []).map(toArticle)
+}
+
+/** จำนวนเรื่องจริงของผู้เขียน (รายการด้านบนโหลดสูงสุด USER_LIMIT) */
+export async function countArticlesByUser(username: string): Promise<number> {
+    const sb = await createClient()
+    const { count, error } = await sb
+        .from('articles')
+        .select('id, author:users!author_id!inner(id)', { count: 'exact', head: true })
+        .match(LIVE)
+        .is('deleted_at', null)
+        .eq('author.username', username)
+        .is('author.deleted_at', null)
+    if (error) throw error
+    return count ?? 0
 }
 
 // ---------- Drafts / แก้ไขบทความของตัวเอง ----------
@@ -240,7 +261,7 @@ const tailOf = (plain: string) => {
         len += lines[i].length
     }
     const t = out.join('\n')
-    return t.length > TAIL_CHARS ? t.slice(-TAIL_CHARS) : t
+    return t.length > TAIL_CHARS ? safeTail(t, TAIL_CHARS) : t
 }
 
 export async function getMyDrafts(): Promise<DraftItem[]> {
@@ -250,7 +271,7 @@ export async function getMyDrafts(): Promise<DraftItem[]> {
     const { data, error } = await sb
         .from('articles')
         .select(
-            'id, title, excerpt, cover_path, word_count, updated_at, plain_text, ' +
+            'id, title, excerpt, cover_path, word_count, updated_at, plain_tail, ' +
             'category:categories(slug), article_moods(role, mood:moods(slug)), ' +
             'clip:music_clips(track:music_tracks(title, artist))',
         )
@@ -265,7 +286,7 @@ export async function getMyDrafts(): Promise<DraftItem[]> {
         const moods = [...(r.article_moods ?? [])]
             .sort((a: Row, b: Row) => Number(b.role === 'primary') - Number(a.role === 'primary'))
             .map((m: Row) => m.mood?.slug).filter(Boolean) as string[]
-        const plain = String(r.plain_text ?? '')
+        const plain = String(r.plain_tail ?? '')
         const track = r.clip?.track
         return {
             id: r.id, title: r.title, excerpt: r.excerpt, cover_path: r.cover_path ?? null,
@@ -291,6 +312,7 @@ const OWN_SELECT =
     'category:categories(slug),article_moods(role,source,mood:moods(slug)),article_books(position,book_id)'
 
 async function fetchOwn(id: string, statuses: ('draft' | 'published')[]): Promise<DraftFull | null> {
+    if (!UUID.test(id)) return null // /drafts/xyz = ไม่พบ ไม่ใช่ 500
     const uid = await getCurrentUserId()
     if (!uid) return null
     const sb = await createClient()
@@ -307,7 +329,7 @@ async function fetchOwn(id: string, statuses: ('draft' | 'published')[]): Promis
 
     const moods = [...new Set<string>(
         [...(data.article_moods ?? [])]
-            .filter((m: Row) => m.source === 'owner') // mood จาก AI/แอดมินไม่ใช่ตัวเลือกของผู้เขียน
+            .filter((m: Row) => m.source === 'owner' || m.source == null) // mood จาก AI/แอดมินไม่ใช่ตัวเลือกของผู้เขียน (แถวเก่าที่ยังไม่มี source นับเป็นของผู้เขียน)
             .sort((a: Row, b: Row) => Number(b.role === 'primary') - Number(a.role === 'primary'))
             .map((m: Row) => m.mood?.slug)
             .filter(Boolean),
@@ -368,12 +390,14 @@ export type LibraryKind = 'saved' | 'liked'
 const LIBRARY_LIMIT = 200 // ถ้าจะเกินให้ทำ pagination
 
 const LIBRARY_TABLE = { saved: 'saves', liked: 'likes' } as const
+const validKind = (k: unknown) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(LIBRARY_TABLE, k)
 
 /**
  * เรียงตามเวลาที่กดล่าสุดก่อน (ไม่ใช่วันที่เผยแพร่)
  * RLS ของ saves/likes ให้เห็นเฉพาะแถวของตัวเอง; เรื่องที่ถูกลบ/ซ่อน/ไม่สาธารณะถูกกรองออกด้วย inner join
  */
 export async function getLibrary(kind: LibraryKind, limit: number = LIBRARY_LIMIT): Promise<Article[]> {
+    if (!validKind(kind)) return []
     const uid = await getCurrentUserId()
     if (!uid) return []
     const sb = await createClient()
@@ -391,6 +415,7 @@ export async function getLibrary(kind: LibraryKind, limit: number = LIBRARY_LIMI
 }
 
 const libraryCount = async (sb: Sb, kind: LibraryKind, uid: string): Promise<number> => {
+    if (!validKind(kind)) return 0
     const { count, error } = await sb
         .from(LIBRARY_TABLE[kind])
         .select('article:articles!inner(id)', { count: 'exact', head: true })
@@ -412,6 +437,7 @@ export async function getLibraryCounts(): Promise<Record<LibraryKind, number>> {
 
 /** บทความที่อ้างอิงหนังสือเล่มนี้ (หน้า /b/[id]) */
 export async function getArticlesByBook(bookId: string, limit = 60): Promise<Article[]> {
+    if (!UUID.test(bookId)) return []
     const sb = await createClient()
     const select = [...CARD_COLS, "author:users!author_id(" + AUTHOR_COLS + ")", 'book_filter:article_books!inner(book_id)'].join(',')
     const { data, error } = await sb

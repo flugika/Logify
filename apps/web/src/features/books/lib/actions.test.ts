@@ -65,7 +65,7 @@ describe('createBook — validation', () => {
     }
   })
   // F-NEW-33 (P3): ไม่มี guard ว่า env ตั้งแล้ว — ถ้า NEXT_PUBLIC_SUPABASE_URL หาย prefix กลายเป็น "undefined/storage/..." และ URL ปลอมรูปแบบนั้นผ่านได้ (profile/queries.ts fail closed ถูกแล้ว)
-  it.fails('SEC-BK-07: fails closed when NEXT_PUBLIC_SUPABASE_URL is unset', async () => {
+  it('SEC-BK-07: fails closed when NEXT_PUBLIC_SUPABASE_URL is unset', async () => {
     delete process.env.NEXT_PUBLIC_SUPABASE_URL
     const forged = `undefined/storage/v1/object/public/book-covers/${UID}/c.webp`
     expect(await createBook(input({ coverUrl: forged }))).toMatchObject({ ok: false, error: 'cover' })
@@ -224,7 +224,7 @@ describe('requestBookDomain', () => {
     expect(console.error).toHaveBeenCalledTimes(1)
   })
   // F-NEW-34 (P3): IP address ผ่าน regex ชื่อโดเมน → เข้าคิวแอดมินเป็น "ร้าน" (เช่น 127.0.0.1) ควรตัดตั้งแต่ต้น
-  it.fails('SEC-RD-05: IP-address hosts are rejected', async () => {
+  it('SEC-RD-05: IP-address hosts are rejected', async () => {
     results = [{ error: null }]
     expect(await requestBookDomain('https://127.0.0.1/shop')).toEqual({ ok: false, error: 'invalid' })
   })

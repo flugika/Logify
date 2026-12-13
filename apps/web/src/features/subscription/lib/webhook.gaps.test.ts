@@ -1,7 +1,6 @@
 /**
  * ช่องว่างที่พบจากการ audit webhook.test.ts (v1.7) — ID ต่อจากชุดเดิม (IT-HOOK-29..)
  * helper ซ้ำกับ webhook.test.ts โดยตั้งใจ เพื่อให้ไฟล์นี้รันเดี่ยวได้ ตอน merge ให้ย้ายเข้า webhook.test.ts
- * it.fails = โค้ดปัจจุบันผิดตามกติกาข้อ 1 ของแผน (เมื่อแก้โค้ดแล้วให้เปลี่ยนเป็น it)
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type Stripe from 'stripe'
@@ -90,7 +89,7 @@ describe('subscription: branches the original file does not reach', () => {
     })
 
     // F-NEW-40 (กลุ่มเดียวกับ F-06 ในเทสต์เดิม): ฝั่ง checkout บอก user A แต่ metadata ของ subscription บอก B
-    it.fails('IT-HOOK-16b refuses a card checkout whose user differs from the subscription metadata user', async () => {
+    it('IT-HOOK-16b refuses a card checkout whose user differs from the subscription metadata user', async () => {
         stripe.subscriptions.retrieve.mockResolvedValue(makeSub({ metadata: { user_id: OTHER } }))
         await send('checkout.session.completed',
             makeSession({ mode: 'subscription', subscription: 'sub_1', client_reference_id: USER })).catch(() => { })

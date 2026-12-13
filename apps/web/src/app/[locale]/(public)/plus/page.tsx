@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getAuthUser } from '@/lib/auth/session'
 import { getEntitlements } from '@/lib/entitlements'
+import { getStatusMap } from '@/lib/feature-status'
 import { featureCopy } from '@/lib/i18n/billing/entitlements'
 import { getT, isLocale } from '@/lib/i18n'
 import { PlusCheckout } from '@/features/subscription/components/PlusCheckout'
@@ -23,12 +24,14 @@ export default async function PlusPage({ params, searchParams }: {
   if (!isLocale(locale)) notFound()
   const { checkout } = await searchParams
 
-  const [user, ent, prices, matrix, onSale] = await Promise.all([
-    getAuthUser(), getEntitlements(), getPlusPrices(), getPlanMatrix(), getUpgradeHref(locale),
+  const [user, ent, prices, matrix, onSale, status] = await Promise.all([
+    getAuthUser(), getEntitlements(), getPlusPrices(), getPlanMatrix(), getUpgradeHref(locale), getStatusMap(),
   ])
   const t = getT(locale)
   const c = t.billing.plus
   const isMember = ent.plan !== 'free' && ent.plan !== 'guest'
+  // ไม่โชว์ของที่ยังไม่เปิดเป็นจุดขายเด่น
+  const highlights = HIGHLIGHTS.filter((k) => !status[k])
 
   const amounts: Partial<Record<PlanOption, number>> = {}
   for (const k of PLAN_OPTIONS) {
@@ -50,14 +53,16 @@ export default async function PlusPage({ params, searchParams }: {
           </h1>
           <p className="max-w-[36rem] text-base leading-[1.85] text-text/80 sm:text-lg">{c.heroSub}</p>
 
-          <ul className="plus-chips">
-            {HIGHLIGHTS.map((k) => (
-              <li key={k} className="plus-chip">
-                <PlusIcon name={FEATURE_ICON[k]} size={16} />
-                {featureCopy(locale, k).name}
-              </li>
-            ))}
-          </ul>
+          {highlights.length > 0 && (
+            <ul className="plus-chips">
+              {highlights.map((k) => (
+                <li key={k} className="plus-chip">
+                  <PlusIcon name={FEATURE_ICON[k]} size={16} />
+                  {featureCopy(locale, k).name}
+                </li>
+              ))}
+            </ul>
+          )}
           {monthly != null && <p className="text-sm font-medium text-text/75">{c.fromPrice(fmtMoney(monthly, currency, locale))}</p>}
         </header>
 
@@ -69,7 +74,7 @@ export default async function PlusPage({ params, searchParams }: {
           <div className="min-w-0 space-y-8">
             <section className="space-y-4">
               <h2 className="font-serif text-2xl font-bold">{c.compareTitle}</h2>
-              <FeatureGroups locale={locale} mode={{ kind: 'compare', matrix }} />
+              <FeatureGroups locale={locale} mode={{ kind: 'compare', matrix, status }} />
             </section>
 
             <section className="plus-faq space-y-2" aria-labelledby="faq-title">

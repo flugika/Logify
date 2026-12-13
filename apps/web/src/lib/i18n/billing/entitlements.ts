@@ -1,4 +1,4 @@
-// apps/web/src/lib/entitlements/copy.ts
+// apps/web/src/lib/entitlements/entitlements.ts
 // ข้อความ (th/en) ของระบบสิทธิ์ แยกไฟล์ไว้เพื่อไม่ต้องแตะ dictionary เดิม ย้ายเข้า lib/i18n ทีหลังได้
 import type { Locale } from '@/lib/i18n'
 import type { FeatureKey } from '../../entitlements/catalog'

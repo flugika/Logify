@@ -7,6 +7,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { getT } from '@/lib/i18n/t'
 import type { Locale } from '@/lib/i18n'
 import { safeNext } from '@/lib/auth/safe-next'
+import { statusCopy } from '@/lib/feature-status/copy'
 import { Field } from './Field'
 import { PasswordField } from './PasswordField'
 import { AuthHeading } from './AuthHeading'
@@ -98,6 +99,8 @@ export function SignupForm({ locale, next }: { locale: Locale; next?: string }) 
                 case 'weak_password': return failC({ password: pm.tooShort })
                 case 'over_email_send_rate_limit':
                 case 'over_request_rate_limit': return failC({ general: t.auth.tooManyAttempts })
+                // trigger auth.signup (feature_status) ปิดอยู่: GoTrue คืน "Database error saving new user"
+                case 'unexpected_failure': return failC({ general: statusCopy(locale).error })
                 default:
                     console.error('[signup]', signUpErr)
                     return failC({ general: t.auth.genericError })

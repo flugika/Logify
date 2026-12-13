@@ -5,7 +5,7 @@
         "tree": "node apps/web/scripts/tree.mjs",
         "security": "node apps/web/scripts/security-audit.mjs",
         "security:db": "node apps/web/scripts/security-audit.mjs --db",
-        "security:full": "node apps/web/scripts/security-audit.mjs --full --build",
+        "security:all": "node apps/web/scripts/security-audit.mjs --all --build",
         "security:ci": "node apps/web/scripts/security-audit.mjs --fail-on=high"
     }
 }

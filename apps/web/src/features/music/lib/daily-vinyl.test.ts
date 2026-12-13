@@ -63,7 +63,7 @@ describe('getDailyVinyl (IT-VINYL)', () => {
     })
     // F-NEW-33
     for (const d of [0, null]) {
-        it.fails(`IT-VINYL-04b no clip and duration ${d} must not produce a 0-second range`, async () => {
+        it(`IT-VINYL-04b no clip and duration ${d} must not produce a 0-second range`, async () => {
             given(track({ clips: [], duration_sec: d }))
             const t = (await getDailyVinyl()).track
             expect(t!.endSec).toBeGreaterThan(t!.startSec)

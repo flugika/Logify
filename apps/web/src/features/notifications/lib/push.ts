@@ -7,7 +7,13 @@ function init() {
   if (ready) return true
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY, priv = process.env.VAPID_PRIVATE_KEY
   if (!pub || !priv) return false
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:admin@example.com', pub, priv)
+  try {
+    webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:admin@example.com', pub, priv)
+  } catch (e) {
+    // คีย์ผิดรูปแบบต้องไม่ทำให้ loop ของ cron ล้ม
+    console.error('[push] invalid VAPID settings', e instanceof Error ? e.message : 'unknown error')
+    return false
+  }
   return (ready = true)
 }
 
@@ -28,6 +34,6 @@ export async function sendPush(sub: PushSub, msg: PushMsg, urgent = false): Prom
     return 'ok'
   } catch (e) {
     const code = (e as { statusCode?: number }).statusCode
-    return code === 404 || code === 410 ? 'gone' : 'fail'
+    return code === 404 || code === 410 || code === 401 || code === 403 ? 'gone' : 'fail'
   }
 }

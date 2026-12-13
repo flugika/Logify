@@ -1,5 +1,4 @@
 // apps/web/src/features/auth/lib/reset.test.ts   P0 (account recovery + email quota abuse)
-// Same mock style as auth.test.ts. it.fails = current code deviates from login() / the stated spec.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const h = vi.hoisted(() => ({
@@ -7,12 +6,13 @@ const h = vi.hoisted(() => ({
     rpc: vi.fn(),
     reset: vi.fn(),
     createClient: vi.fn(),
+    adminThrows: false,
 }))
 
 vi.mock('next/headers', () => ({
     headers: async () => ({ get: (k: string) => h.hdr.get(k.toLowerCase()) ?? null }),
 }))
-vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ rpc: h.rpc }) }))
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => { if (h.adminThrows) throw new Error('no service key'); return { rpc: h.rpc } } }))
 vi.mock('@/lib/supabase/server', () => ({
     createClient: async () => { h.createClient(); return { auth: { resetPasswordForEmail: h.reset } } },
 }))
@@ -26,6 +26,7 @@ let errSpy: ReturnType<typeof vi.spyOn>
 
 beforeEach(() => {
     vi.clearAllMocks()
+    h.adminThrows = false
     h.hdr.clear()
     h.rpc.mockImplementation(async () => rl(true))
     h.reset.mockResolvedValue({ error: null })
@@ -157,20 +158,58 @@ describe('requestPasswordReset: rate limit', () => {
     })
 })
 
-describe('requestPasswordReset: known deviations from login() (F-B4-02/03)', () => {
-    it.fails('IT-RESET-19 x-vercel-forwarded-for list uses the first entry like login() (today: whole string becomes the key)', async () => {
+describe('requestPasswordReset: parity with login() (F-B4-02/03, fixed)', () => {
+    it('IT-RESET-19 x-vercel-forwarded-for list uses the first entry like login()', async () => {
         h.hdr.set('x-vercel-forwarded-for', '1.1.1.1, 9.9.9.9')
         await requestPasswordReset('a@b.co', 'th')
         expect(keys()[0]).toBe('reset:ip:1.1.1.1')
     })
-    it.fails('IT-RESET-20 an EMPTY x-vercel-forwarded-for falls through to x-real-ip like login() (today: ?? stops at "")', async () => {
+    it('IT-RESET-20 an EMPTY x-vercel-forwarded-for falls through to x-real-ip like login()', async () => {
         h.hdr.set('x-vercel-forwarded-for', ''); h.hdr.set('x-real-ip', '2.2.2.2')
         await requestPasswordReset('a@b.co', 'th')
         expect(keys()[0]).toBe('reset:ip:2.2.2.2')
     })
-    it.fails('IT-RESET-21 limiter/admin client throwing returns a ResetRequestResult instead of a 500', async () => {
+    it('IT-RESET-21 limiter rpc throwing returns a ResetRequestResult instead of a 500', async () => {
         h.rpc.mockImplementation(async () => { throw new Error('network') })
         await expect(requestPasswordReset('a@b.co', 'th')).resolves.toHaveProperty('ok')
     })
-    it.todo('IT-RESET-22 headers missing => every visitor shares reset:ip:unknown (10/h) = global lock-out; decide spec (same issue as IT-AUTH-23)')
+    it('IT-RESET-23 whitespace-only x-vercel-forwarded-for falls through', async () => {
+        h.hdr.set('x-vercel-forwarded-for', '  '); h.hdr.set('x-real-ip', '2.2.2.2')
+        await requestPasswordReset('a@b.co', 'th')
+        expect(keys()[0]).toBe('reset:ip:2.2.2.2')
+    })
+    it('IT-RESET-25 limiter rejecting logs the thrown error and still sends', async () => {
+        const e = new Error('network')
+        h.rpc.mockImplementation(async () => { throw e })
+        expect(await requestPasswordReset('a@b.co', 'th')).toEqual(OK)
+        expect(errSpy).toHaveBeenCalledWith('[reset] rate limit check failed', e)
+        expect(h.reset).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('requestPasswordReset: hardening (rev 2) and open items', () => {
+    it('IT-RESET-24 a hostile 5 KB forwarded-for value cannot bloat the rate-limit key', async () => {
+        h.hdr.set('x-forwarded-for', 'x'.repeat(5000))
+        await requestPasswordReset('a@b.co', 'th')
+        expect(keys()[0].length).toBeLessThanOrEqual('reset:ip:'.length + 64)
+    })
+    it('IT-RESET-21b createAdminClient() throwing (missing service key) -> fail open: logs and still sends', async () => {
+        h.adminThrows = true
+        expect(await requestPasswordReset('a@b.co', 'th')).toEqual(OK)
+        expect(h.rpc).not.toHaveBeenCalled()
+        expect(h.reset).toHaveBeenCalledTimes(1)
+    })
+    it('IT-RESET-21c resetPasswordForEmail throwing -> { ok: true } (same answer as success)', async () => {
+        h.reset.mockRejectedValue(new Error('smtp'))
+        expect(await requestPasswordReset('a@b.co', 'th')).toEqual(OK)
+    })
+    it('IT-RESET-26 x-real-ip with surrounding spaces is trimmed', async () => {
+        h.hdr.set('x-real-ip', '  2.2.2.2  ')
+        await requestPasswordReset('a@b.co', 'th')
+        expect(keys()[0]).toBe('reset:ip:2.2.2.2')
+    })
+    it('IT-RESET-22 headers missing: the shared unknown bucket gets a higher cap (100/h)', async () => {
+        await requestPasswordReset('a@b.co', 'th')
+        expect(h.rpc).toHaveBeenNthCalledWith(1, 'check_rate_limit', { p_key: 'reset:ip:unknown', p_max: 100, p_window_seconds: 3600 })
+    })
 })

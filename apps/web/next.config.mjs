@@ -15,7 +15,7 @@ const csp = [
 
 // เริ่มด้วย Report-Only: เบราว์เซอร์จะ "ไม่บล็อก" แต่รายงาน violation ใน DevTools Console
 // ใช้งานจริงสัก 1 สัปดาห์ ถ้าไม่มี violation ของหน้าหลัก ให้เปลี่ยนเป็น 'Content-Security-Policy'
-const CSP_HEADER = 'Content-Security-Policy-Report-Only'
+const CSP_HEADER = 'Content-Security-Policy'
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

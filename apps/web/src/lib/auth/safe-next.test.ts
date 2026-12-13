@@ -50,6 +50,8 @@ describe('safeNext', () => {
         expect(safeNext(['/a', '/b'] as unknown as string, 'th')).toBe('/th')
     })
 
-    // OPEN F-03: loop protection is "per spec" in the plan and the spec is not decided yet.
-    it.todo('UT-NEXT-10 decide whether /th/login and /th/signup fall back to the locale home')
+    it.each(['/login', '/th/login', '/en/signup', '/th/login?error=auth', '/en/signup/'])(
+        'UT-NEXT-10 auth page %s falls back to the locale home', (next) => {
+            expect(safeNext(next, 'th')).toBe('/th')
+        })
 })

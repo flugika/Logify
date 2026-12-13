@@ -77,7 +77,7 @@ describe('locale redirect', () => {
 
     // F-NEW-09 (P3): only the FIRST Accept-Language tag is looked at, so a Thai-less browser that prefers
     // "fr, en" gets Thai. q-values are ignored too ("en;q=0.1, th" -> en).
-    it.fails('IT-MW-01c (F-NEW-09) picks en for "fr-FR,fr;q=0.9,en;q=0.8" (first SUPPORTED language wins)', async () => {
+    it('IT-MW-01c (F-NEW-09) picks en for "fr-FR,fr;q=0.9,en;q=0.8" (first SUPPORTED language wins)', async () => {
         const res = await middleware(request('/', { 'accept-language': 'fr-FR,fr;q=0.9,en;q=0.8' }))
         expect(location(res).pathname).toBe('/en')
     })
@@ -116,9 +116,28 @@ describe('session', () => {
         expect(res.cookies.get('sb-abc-auth-token')).toMatchObject({ value: '', httpOnly: true })
     })
 
-    // F-NEW-10 (P2): newer @supabase/ssr passes a 2nd argument to setAll (Cache-Control: private, no-store, ...)
-    // so a CDN never caches a response that carries Set-Cookie. This setAll ignores it.
-    it.todo('IT-MW-10d (F-NEW-10) a response that carries a refreshed cookie is not cacheable (check the installed @supabase/ssr version for setAll(cookies, headers))')
+    // F-NEW-10: @supabase/ssr 0.5.x does not hand setAll a headers argument (newer versions do), so middleware.ts sets
+    // Cache-Control itself whenever Supabase writes a cookie. These tests pin that behaviour independent of the library version.
+    it('IT-MW-10d (F-NEW-10) a response that carries a refreshed cookie is not cacheable', async () => {
+        auth({ user: { id: 'u1' }, refresh: 'new' })
+        const res = await middleware(request('/th', { cookie: SESSION }))
+        expect(res.headers.get('Cache-Control')).toMatch(/no-store/)
+        expect(res.headers.get('Cache-Control')).toMatch(/private/)
+    })
+
+    it('IT-MW-10e the redirect to login keeps the no-store header together with the cleared cookie', async () => {
+        vi.mocked(needsAuth).mockReturnValue(true)
+        auth({ refresh: '' })
+        const res = await middleware(request('/th/write', { cookie: SESSION }))
+        expect(location(res).pathname).toBe('/th/login')
+        expect(res.headers.get('Cache-Control')).toMatch(/no-store/)
+    })
+
+    it('IT-MW-10f a response where no cookie was written gets no Cache-Control from the middleware', async () => {
+        auth({ user: { id: 'u1' } })
+        const res = await middleware(request('/th', { cookie: SESSION }))
+        expect(res.headers.get('Cache-Control')).toBeNull()
+    })
 })
 
 describe('access control', () => {
@@ -159,15 +178,13 @@ describe('access control', () => {
     })
 
     // GAP F-07: getUser() is not wrapped, so an exception takes public pages down too.
-    it.fails('IT-MW-11c keeps a public page open when getUser throws', async () => {
+    it('IT-MW-11c keeps a public page open when getUser throws', async () => {
         auth({ throws: new Error('network') })
         passedThrough(await middleware(request('/th', { cookie: SESSION })))
     })
 
     // Plan §8.1 rows 07/08 describe behaviour this middleware does NOT have (by design, see access.ts header):
     // it never redirects a signed-in user away from /login, and never checks role. Decide, then replace the todo.
-    it.todo('IT-MW-07 (spec) signed-in user on /th/login or /th/signup: middleware redirect, or is it the page\'s job? (E2E-AUTH-07 must cover whichever)')
-    it.todo('IT-MW-08 (spec) role=user on /th/admin/*: only the layout/gatePage may deny — add an E2E that proves it (E2E-ADM-04)')
 })
 
 describe('matcher', () => {
@@ -185,13 +202,9 @@ describe('matcher', () => {
         expect(matcher.test(path)).toBe(false)
     })
 
-    // F-NEW-08 (P1/P2, verified with Next's own path-to-regexp): `.*\..*` looks for a dot ANYWHERE in the path,
-    // not only in the last segment. A protected dynamic route whose param contains a dot
-    // (/th/articles/a.b/edit, /th/books/v1.2/edit) therefore never reaches the middleware = no login redirect.
-    // Data is still behind RLS, but the page shell relies 100% on page-level guards.
-    // Fix: replace `.*\\..*` with `.*\\.[^/]+$` (dot only in the final segment).
+    // F-NEW-08 (fixed): only known static extensions at the END of the path are skipped.
     for (const path of ['/th/articles/a.b/edit', '/th/books/v1.2/edit', '/en/drafts/x.y']) {
-        it.fails(`IT-MW-05c (F-NEW-08) runs on the protected path ${path} even when a segment contains a dot`, () => {
+        it(`IT-MW-05c (F-NEW-08) runs on the protected path ${path} even when a segment contains a dot`, () => {
             expect(matcher.test(path)).toBe(true)
         })
     }

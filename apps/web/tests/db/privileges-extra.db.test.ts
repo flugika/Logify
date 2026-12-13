@@ -1,4 +1,4 @@
-// apps/web/tests/db/privileges-extra.db.test.ts   P0  (not yet run against a real DB)
+// apps/web/tests/db/privileges-extra.db.test.ts   P0
 // Covers functions/tables added by sec_p2, billing_stripe, entitlements_*, engagement, sec_p3 that privileges.db.test.ts does not list.
 // Run: SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres pnpm vitest run --project db
 import { describe, it, expect } from 'vitest'

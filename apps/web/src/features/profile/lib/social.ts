@@ -1,3 +1,5 @@
+import { safeSlice } from "@/lib/safe-cut"
+
 export type SocialKind = 'website' | 'facebook' | 'instagram' | 'x'
 
 // segment แรกของ path ที่ "ไม่ใช่" ชื่อโปรไฟล์ (เช่น /p/xxx, /intent/follow)
@@ -15,7 +17,7 @@ const decode = (s: string) => {
     }
 }
 
-const truncate = (s: string, max = 40) => (s.length > max ? `${s.slice(0, max - 1)}…` : s)
+const truncate = (s: string, max = 40) => (s.length > max ? `${safeSlice(s, max - 1)}…` : s)
 
 /**
  * แปลงลิงก์โซเชียลเป็นข้อความอ่านง่าย

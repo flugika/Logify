@@ -72,19 +72,19 @@ describe('music admin actions (IT-MUSA)', () => {
             })
         })
         // F-NEW-25 / F-NEW-21: unlike updateTrackMeta, nothing is validated before the RPC
-        it.fails('0 moods is rejected before the RPC', async () => {
+        it('0 moods is rejected before the RPC', async () => {
             expect((await approveSuggestion(approveArgs({ moods: [] }))).ok).toBe(false)
         })
-        it.fails('4 moods is rejected before the RPC', async () => {
+        it('4 moods is rejected before the RPC', async () => {
             expect((await approveSuggestion(approveArgs({ moods: [1, 2, 3, 4] }))).ok).toBe(false)
         })
-        it.fails('blank title is rejected before the RPC', async () => {
+        it('blank title is rejected before the RPC', async () => {
             expect((await approveSuggestion(approveArgs({ title: '   ' }))).ok).toBe(false)
         })
-        it.fails('hooks undefined returns {ok:false} instead of throwing a TypeError', async () => {
+        it('hooks undefined returns {ok:false} instead of throwing a TypeError', async () => {
             await expect(approveSuggestion(approveArgs({ hooks: undefined }))).resolves.toMatchObject({ ok: false })
         })
-        it.fails('a NaN hook bound is rejected before the RPC', async () => {
+        it('a NaN hook bound is rejected before the RPC', async () => {
             expect((await approveSuggestion(approveArgs({ hooks: [{ start: Number.NaN, end: 9000, label: 'x' }] }))).ok).toBe(false)
         })
     })
@@ -102,7 +102,7 @@ describe('music admin actions (IT-MUSA)', () => {
             ['4.9 s', 0, 4999], ['60.1 s', 0, 60001],
         ]
         for (const [name, start, end] of BAD_RANGES) {
-            it.fails(`rejects ${name} before the RPC`, async () => {
+            it(`rejects ${name} before the RPC`, async () => {
                 expect((await saveClip({ trackId: 't', clipId: null, start, end, label: 'l', isDefault: false })).ok).toBe(false)
             })
         }
@@ -123,7 +123,7 @@ describe('music admin actions (IT-MUSA)', () => {
             expect((await updateTrackMeta({ trackId: 't', title: 'T', artist: '', moods: [1, 2, 3] })).ok).toBe(true)
             expect((await updateTrackMeta({ trackId: 't', title: 'T', artist: '', moods: [1, 2, 3, 3] })).ok).toBe(true)
         })
-        it.fails('NaN / fractional mood ids are rejected (Number() lets them through)', async () => {
+        it('NaN / fractional mood ids are rejected (Number() lets them through)', async () => {
             expect((await updateTrackMeta({ trackId: 't', title: 'T', artist: '', moods: [Number.NaN] })).ok).toBe(false)
             expect((await updateTrackMeta({ trackId: 't', title: 'T', artist: '', moods: [1.5] })).ok).toBe(false)
         })

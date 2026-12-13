@@ -58,6 +58,19 @@ jobs:
           restore-keys: |
             nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
+      - name: Generate throwaway VAPID keys
+        run: |
+          node -e "
+          const { generateKeyPairSync } = require('node:crypto');
+          const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+          const pub = publicKey.export({ format: 'jwk' });
+          const prv = privateKey.export({ format: 'jwk' });
+          const raw = Buffer.concat([Buffer.from([4]), Buffer.from(pub.x, 'base64url'), Buffer.from(pub.y, 'base64url')]);
+          const fs = require('node:fs');
+          fs.appendFileSync(process.env.GITHUB_ENV,
+            'NEXT_PUBLIC_VAPID_PUBLIC_KEY=' + raw.toString('base64url') + '\n' +
+            'VAPID_PRIVATE_KEY=' + prv.d + '\n');
+          "
       # ค่าทั้งหมดด้านล่างเป็นค่าหลอก ใช้แค่ให้ next build ผ่าน ไม่ใช่ความลับ
       - name: Build
         run: pnpm build
@@ -66,8 +79,6 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-dummy-anon
           NEXT_PUBLIC_SITE_URL: https://example.com
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
-          NEXT_PUBLIC_VAPID_PUBLIC_KEY: BKXb7qNkNgYMR5wa4m_Cnd5uE-IlRfyAWmEwD4mZ-H9q8BHwnayS5jg-qfchfMKHROWp9mENC8G01RVuqTCTvHI
-          VAPID_PRIVATE_KEY: iFn-hA9lXKfKG1xXZnaoJJzjb2cBG_gJupplEKFgl58
           VAPID_SUBJECT: mailto:ci@example.com
           SUPABASE_SERVICE_ROLE_KEY: ci-dummy-service
           STRIPE_SECRET_KEY: sk_test_ci_dummy

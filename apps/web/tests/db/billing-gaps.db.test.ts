@@ -1,5 +1,4 @@
 // apps/web/tests/db/billing-gaps.db.test.ts   P0/P1
-// Cases NOT covered by billing.db.test.ts (DB-BILL-01..24). Same rules: it.fails = DB differs from the rule in the title.
 import { describe, it, expect } from 'vitest'
 import { DB_URL, useDb, newClient } from './_helpers'
 
@@ -26,7 +25,7 @@ describe.skipIf(!DB_URL)('DB billing gaps (DB-BILL-25+)', () => {
 
     describe('card ref ownership', () => {
         // F-NEW-54: ON CONFLICT never compares user_id. B's own row is cancelled first, then A's row is updated.
-        it.fails('DB-BILL-25 a subscription ref owned by user A cannot be applied to user B, and B keeps their own', run(async () => {
+        it('DB-BILL-25 a subscription ref owned by user A cannot be applied to user B, and B keeps their own', run(async () => {
             const [a, b] = [await mkUser('a'), await mkUser('b')]
             await up(a, 'sub_a'); await up(b, 'sub_b')
             await attempt(() => up(b, 'sub_a')).catch(() => { })
@@ -40,14 +39,14 @@ describe.skipIf(!DB_URL)('DB billing gaps (DB-BILL-25+)', () => {
             expect(await grant(u, 'cs_1')).toEqual({ unapplied: true })
         }))
         // F-NEW-53: grant_period looks at status only, the resolver also looks at dates -> user pays and stays on Free
-        it.fails('DB-BILL-27 card past_due with grace over -> the PromptPay payment gives Plus', run(async () => {
+        it('DB-BILL-27 card past_due with grace over -> the PromptPay payment gives Plus', run(async () => {
             const u = await mkUser('a'); await up(u, 'sub_1', 'past_due')
             await q(`update public.subscriptions set grace_until = now() - interval '1 minute' where user_id = $1`, [u])
             expect(await planOf(u)).toBe(await d.planId('free'))
             await grant(u, 'cs_1')
             expect(await planOf(u)).toBe(await d.planId('creator_plus'))
         }))
-        it.fails('DB-BILL-28 card row still "active" but its period ended -> the PromptPay payment gives Plus', run(async () => {
+        it('DB-BILL-28 card row still "active" but its period ended -> the PromptPay payment gives Plus', run(async () => {
             const u = await mkUser('a'); await up(u, 'sub_1')
             await q(`update public.subscriptions set current_period_start = now() - interval '3 days', current_period_end = now() - interval '1 day' where user_id = $1`, [u])
             expect(await planOf(u)).toBe(await d.planId('free'))
@@ -73,7 +72,7 @@ describe.skipIf(!DB_URL)('DB billing gaps (DB-BILL-25+)', () => {
 
     describe('refund', () => {
         // F-NEW-55 (spec needed): months are subtracted from whatever period is current
-        it.fails('DB-BILL-31 refunding an already used-up purchase keeps the time of a later purchase', run(async () => {
+        it('DB-BILL-31 refunding an already used-up purchase keeps the time of a later purchase', run(async () => {
             const u = await mkUser('a'); await grant(u, 'cs_old')
             await q(`update public.subscriptions set current_period_start = now() - interval '40 days', current_period_end = now() - interval '10 days' where user_id = $1`, [u])
             await grant(u, 'cs_new')
@@ -113,7 +112,7 @@ describe.skipIf(!DB_URL)('DB billing gaps (DB-BILL-25+)', () => {
             expect((await race).payments).toBe(3)
         }, 20_000)
         // F-NEW-52: remove .fails once billing_grant_period takes a per-user lock
-        it.fails('DB-BILL-33 two payments at the same moment both extend the period (3 months in total)', async () => {
+        it('DB-BILL-33 two payments at the same moment both extend the period (3 months in total)', async () => {
             race ??= runRace()
             expect((await race).months3).toBe(true)
         }, 20_000)

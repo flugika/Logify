@@ -1,6 +1,7 @@
 'use server'
 import { revalidatePath } from 'next/cache'
 import { requireModerator } from '@/lib/auth/guards'
+import { captureServerError } from '@/lib/errors/capture'
 import { createClient } from '@/lib/supabase/server'
 import type { SR, SupportDetailData, SupportErr, SupportItem, SupportStatus, SupportPriority } from '../types'
 
@@ -19,25 +20,40 @@ function mapError(e: { code?: string; message?: string }): SupportErr {
   return 'failed'
 }
 
+/**
+ * รหัสที่ UI ใช้ + บันทึกลง error monitor เฉพาะ "ความล้มเหลวที่ไม่คาดคิด" (failed)
+ * forbidden / not_found / bad_* เป็นเรื่องปกติของการใช้งาน ไม่นับเป็น error ของระบบ
+ */
+async function failure(where: string, error: { code?: string; message?: string }): Promise<SupportErr> {
+  const code = mapError(error)
+  if (code === 'failed') await captureServerError(error, { kind: 'action', ctx: { where: `support:${where}` } })
+  return code
+}
+
 const bad: SR = { ok: false, error: 'not_found' }
 const note = (s: string | undefined, n: number) => (s ?? '').trim().slice(0, n)
 
 // guard ที่นี่ที่เดียว (ชั้นที่สองคือ _support_guard() ใน RPC: moderator/admin และ admin เฉพาะลบ/กู้)
-async function item(fn: string, args: Record<string, unknown>): Promise<SR> {
-  await requireModerator() // notFound() ถ้าไม่ใช่ทีมงาน
+async function item(fn: string, args: Record<string, unknown>, valid = true): Promise<SR> {
+  await requireModerator()
+  if (!valid) return bad
   const sb = await createClient()
   const { data, error } = await sb.rpc(fn, args)
   if (error) {
     console.error(`[support:${fn}]`, error)
-    return { ok: false, error: mapError(error) }
+    return { ok: false, error: await failure(fn, error) }
+  }
+  if (data == null) {                       // ไม่มีแถวกลับมา ห้ามรายงานว่าสำเร็จ
+    console.error(`[support:${fn}] no row returned`)
+    return { ok: false, error: 'failed' }
   }
   revalidatePath('/[locale]/admin/support', 'page')
   return { ok: true, item: data as SupportItem }
 }
 
 export async function setSupportStatus(a: { id: string; status: SupportStatus; note?: string }): Promise<SR> {
-  if (!UUID.test(a.id) || !STATUSES.includes(a.status)) return bad
-  return item('admin_support_set_status', { p_id: a.id, p_status: a.status, p_note: note(a.note, 500) || null })
+  return item('admin_support_set_status', { p_id: a.id, p_status: a.status, p_note: note(a.note, 500) || null },
+    UUID.test(a.id) && STATUSES.includes(a.status))
 }
 
 export async function setSupportPriority(a: { id: string; priority: SupportPriority }): Promise<SR> {
@@ -47,8 +63,8 @@ export async function setSupportPriority(a: { id: string; priority: SupportPrior
 
 /** assignee = null: ปล่อยเรื่อง */
 export async function assignSupport(a: { id: string; assignee: string | null }): Promise<SR> {
-  if (!UUID.test(a.id) || (a.assignee !== null && !UUID.test(a.assignee))) return bad
-  return item('admin_support_assign', { p_id: a.id, p_assignee: a.assignee })
+  return item('admin_support_assign', { p_id: a.id, p_assignee: a.assignee },
+    UUID.test(a.id) && (a.assignee === null || UUID.test(a.assignee)))
 }
 
 export async function addSupportNote(a: { id: string; note: string }): Promise<SR> {
@@ -83,7 +99,7 @@ export async function revealSupportEmail(
   const { data, error } = await sb.rpc('admin_support_reveal_email', { p_id: id })
   if (error) {
     console.error('[support:reveal]', error)
-    return { ok: false, error: mapError(error) }
+    return { ok: false, error: await failure('admin_support_reveal_email', error) }
   }
   return { ok: true, email: typeof data === 'string' ? data : null }
 }
@@ -98,7 +114,7 @@ export async function fetchSupportDetail(
   const { data, error } = await sb.rpc('admin_support_get', { p_id: id })
   if (error) {
     console.error('[support:get]', error)
-    return { ok: false, error: mapError(error) }
+    return { ok: false, error: await failure('admin_support_get', error) }
   }
   return { ok: true, data: data as SupportDetailData }
 }

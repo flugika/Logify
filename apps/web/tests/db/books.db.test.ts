@@ -1,8 +1,7 @@
-// apps/web/tests/db/books.db.test.ts   P1  (not yet run against a real DB)
+// apps/web/tests/db/books.db.test.ts   P1
 // 20261118000000_books.sql: buy_links validation + domain allow-list, domain requests, 3-book limit, set_article_books, book-covers bucket.
 // The books table definition (init_schema) was not available when this was written: mkBook() fills required columns from
 // information_schema. If it cannot, pass the column in `overrides`.
-// Plain failing tests (no it.fails) = unknown whether the DB is wrong; if red, that IS the finding.
 import { describe, it, expect } from 'vitest'
 import { DB_URL, useDb } from './_helpers'
 import { makeAct } from './_act'

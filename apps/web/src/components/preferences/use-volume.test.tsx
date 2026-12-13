@@ -10,9 +10,9 @@ beforeEach(() => { localStorage.clear() })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 describe('useVolume', () => {
-    it('UT-VOL-01 defaults to 80 / unmuted when nothing is stored', async () => {
+    it('UT-VOL-01 defaults to 50 / unmuted when nothing is stored', async () => {
         const { result } = renderHook(await load())
-        expect(result.current).toMatchObject({ vol: 80, muted: false })
+        expect(result.current).toMatchObject({ vol: 50, muted: false })
     })
     it('UT-VOL-02 reads a stored value (rounded, clamped to 0..100)', async () => {
         localStorage.setItem(KEY, JSON.stringify({ vol: 33.6, muted: true }))
@@ -22,11 +22,11 @@ describe('useVolume', () => {
         localStorage.setItem(KEY, JSON.stringify({ vol: -5, muted: false }))
         expect(renderHook(await load()).result.current.vol).toBe(0)
     })
-    it('UT-VOL-03 invalid stored data falls back: NaN volume -> 80; broken JSON -> default', async () => {
+    it('UT-VOL-03 invalid stored data falls back: NaN volume -> 50; broken JSON -> default', async () => {
         localStorage.setItem(KEY, JSON.stringify({ vol: 'loud', muted: 1 }))
-        expect(renderHook(await load()).result.current).toMatchObject({ vol: 80, muted: true })
+        expect(renderHook(await load()).result.current).toMatchObject({ vol: 50, muted: true })
         localStorage.setItem(KEY, '{not json')
-        expect(renderHook(await load()).result.current).toMatchObject({ vol: 80, muted: false })
+        expect(renderHook(await load()).result.current).toMatchObject({ vol: 50, muted: false })
     })
     it('UT-VOL-04 setVol rounds and clamps, persists to localStorage; 0 also mutes', async () => {
         const { result } = renderHook(await load())
@@ -55,7 +55,7 @@ describe('useVolume', () => {
     })
     // F-B9-01 (found while writing this test): write() sets the in-memory cache, but the next read() sees getItem() === null (nothing was stored)
     // and resets to the default, so with a throwing setItem (Safari private mode / quota) the slider snaps back to 80. The code comment says it should keep the memory value.
-    it.fails('UT-VOL-08 when localStorage.setItem throws the in-memory value still works', async () => {
+    it('UT-VOL-08 when localStorage.setItem throws the in-memory value still works', async () => {
         const useVolume = await load()
         const { result } = renderHook(useVolume)
         vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota') })

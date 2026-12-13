@@ -5,7 +5,10 @@ export type Parsed = {
 }
 
 // ตัดส่วนเกินท้ายชื่อคลิป: [Official Video], (Lyrics), | Wish ฯลฯ (ระวังอย่าให้ไปทับกับ | ที่ใช้คั่นชื่อเพลง)
-const NOISE = /\s*[\[(【][^\])】]*(official|video|mv|m\/v|lyric|audio|visualizer|live|ost|hd|4k)[^\])】]*[\])】]\s*/gi
+// คำต้องเป็นคำเต็ม (ไม่ตัด "(Ghost)", "(Alive)") และเก็บ "(Live at/from/in ...)" ไว้
+const NOISE = /\s*[\[(【](?!\s*live\s+(?:at|from|in)\b)[^\])】]*\b(official|video|mv|m\/v|lyrics?|audio|visualizer|live|ost|hd|4k)\b[^\])】]*[\])】]\s*/gi
+// "feat." ในชื่อเพลง: ในวงเล็บ หรือท้ายชื่อ (ท้ายชื่อต้องมีจุด กันคำว่า "ft" ที่แปลว่าฟุต)
+const FEAT = /\s*[\[(]\s*(?:feat|ft)\.?\s+([^\])]+)[\])]|\s+(?:feat|ft)\.\s+([^()\[\]]+)$/i
 
 export function parseTitle(rawTitle: string, channel?: string | null): Parsed {
     // 1. ทำความสะอาดพวกวงเล็บ [Official], (Lyrics) ก่อน
@@ -27,6 +30,13 @@ export function parseTitle(rawTitle: string, channel?: string | null): Parsed {
     if (bar.length >= 2) {
         song = bar[0].trim()         // ชื่อหลัก (เช่น ชื่อไทย)
         subSong = bar[1].trim()     // ชื่อรอง (เช่น ชื่ออังกฤษหลังขีด |)
+    }
+
+    // 4. ย้าย feat. จากชื่อเพลงไปไว้กับศิลปิน
+    const feat = artist ? FEAT.exec(song) : null
+    if (feat) {
+        artist = `${artist} feat. ${(feat[1] ?? feat[2]).trim()}`
+        song = song.replace(FEAT, '').trim()
     }
 
     return { artist, song, subSong }

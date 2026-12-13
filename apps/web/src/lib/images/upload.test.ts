@@ -91,7 +91,7 @@ describe('createImageUploader: แปลงภาพ', () => {
         expect(await code(up()(F('image/png')))).toBe('decode')
         expect(m.upload).not.toHaveBeenCalled()
     })
-    it.fails('UT-UPL-10 (F-28) getContext returning null should yield ImageUploadError("decode") instead of TypeError', async () => {
+    it('UT-UPL-10 (F-28) getContext returning null should yield ImageUploadError("decode") instead of TypeError', async () => {
         canvas.getContext.mockReturnValue(null)
         expect(await code(up()(F('image/png')))).toBe('decode')
     })
@@ -140,5 +140,5 @@ describe('createImageUploader: path และอัปโหลด', () => {
         expect(e).toBeInstanceOf(Error)
         expect(e.message).toBe('size')
     })
-    it.todo('UT-UPL-18 EXIF/GPS stripped (re-encoded via canvas) -> verify with Playwright + real image file; bucket policies tested in DB test')
+    // UT-UPL-18 (ลบ EXIF/GPS) อยู่ใน e2e/upload-exif.e2e.ts; bucket policies ทดสอบใน DB test
 })

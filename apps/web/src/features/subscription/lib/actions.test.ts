@@ -35,7 +35,7 @@ let admin: SupabaseMock // service role client
 
 const sessionParams = () => stripe.checkout.sessions.create.mock.calls[0]![0]
 const live = (over: Record<string, unknown>) =>
-    user.on(SUBS, { data: { provider: PROVIDER_CARD, status: 'active', current_period_end: FUTURE, ...over } })
+    user.on(SUBS, { data: [{ provider: PROVIDER_CARD, status: 'active', current_period_end: FUTURE, ...over }] })
 
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -123,10 +123,25 @@ describe('startCheckout session', () => {
         await expect(startCheckout('card_month', 'th')).resolves.toEqual({ ok: false, code: 'error' })
     })
 
-    // GAP F-08: two quick calls create two payable sessions.
-    it.fails('IT-CHK-09 creates the session with an idempotency key', async () => {
+    // F-08 (fixed): a quick repeat reuses the key, so Stripe returns the same session.
+    it('IT-CHK-09 creates the session with an idempotency key', async () => {
         await startCheckout('card_month', 'th')
         expect(stripe.checkout.sessions.create.mock.calls[0]![1]).toMatchObject({ idempotencyKey: expect.any(String) })
+    })
+})
+
+describe('startCheckout idempotency key', () => {
+    const key = (n: number) => stripe.checkout.sessions.create.mock.calls[n]![1].idempotencyKey as string
+
+    it('IT-CHK-16 repeats the key for a double click, changes it for another option or a later minute', async () => {
+        await startCheckout('card_month', 'th')
+        await startCheckout('card_month', 'th')
+        await startCheckout('card_year', 'th')
+        vi.setSystemTime(new Date(NOW.getTime() + 60_000))
+        await startCheckout('card_month', 'th')
+        expect(key(1)).toBe(key(0))
+        expect(key(2)).not.toBe(key(0))
+        expect(key(3)).not.toBe(key(0))
     })
 })
 
@@ -163,6 +178,13 @@ describe('startCheckout with an existing subscription', () => {
     ])('IT-CHK-14 lets a user buy again when %s ended at %s', async (status, current_period_end) => {
         live({ status, current_period_end })
         await expect(startCheckout('card_month', 'th')).resolves.toMatchObject({ ok: true })
+    })
+
+    it('IT-CHK-17 a manual grant next to a PromptPay period still blocks buying', async () => {
+        const row = { status: 'active', current_period_end: FUTURE }
+        user.on(SUBS, { data: [{ ...row, provider: PROVIDER_PROMPTPAY }, { ...row, provider: 'manual' }] })
+        await expect(startCheckout('promptpay_month', 'th')).resolves.toEqual({ ok: false, code: 'already' })
+        noCheckout()
     })
 
     it('IT-CHK-15 fails closed when the subscription lookup fails', async () => {

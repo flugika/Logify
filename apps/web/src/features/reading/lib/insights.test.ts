@@ -61,13 +61,13 @@ describe('shifts', () => {
         shifts(rows, 5); expect(rows).toEqual(copy)
     })
     // F-B6-07: float subtraction makes an exact 8-point difference (0.58 - 0.5 = 0.07999999999999996) miss the >= 0.08 test
-    it.fails('IT-INS-12 an exactly 8-point rise counts as rising', () => {
+    it('IT-INS-12 an exactly 8-point rise counts as rising', () => {
         expect(shifts([r('a', 0.5, 0.58)], 5).rising).toHaveLength(1)
     })
-    it.fails('IT-INS-13 an exactly 8-point fall counts as fading', () => {
+    it('IT-INS-13 an exactly 8-point fall counts as fading', () => {
         expect(shifts([r('a', 0.6, 0.52)], 5).fading).toHaveLength(1)
     })
-    it.fails('IT-INS-14 NaN recent mass is "not enough data", not "enough"', () => {
+    it('IT-INS-14 NaN recent mass is "not enough data", not "enough"', () => {
         expect(shifts([r('a', 0.1, 0.9)], Number.NaN)).toEqual({ rising: [], fading: [] })
     })
 })

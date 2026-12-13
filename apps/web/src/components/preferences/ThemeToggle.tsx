@@ -16,7 +16,7 @@ export function ThemeToggle({ initial, labels }: { initial: Theme; labels: Label
     else document.documentElement.setAttribute('data-theme', n)
   }
   return (
-    <button type="button" onClick={next} aria-label={labels.theme} className="btn btn-ghost btn-sm">
+    <button type="button" onClick={next} aria-label={`${labels.theme}: ${labels[theme]}`} className="btn btn-ghost btn-sm">
       {labels[theme]}
     </button>
   )

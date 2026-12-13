@@ -41,6 +41,7 @@ export const notificationsDict = {
                 articles_review: 'บทความรอตรวจ',
                 payments_attention: 'ชำระเงินมีปัญหา',
                 music_unavailable: 'เพลงเล่นไม่ได้',
+                errors_new: 'Error กลุ่มใหม่',
             },
         },
         types: {
@@ -112,6 +113,7 @@ export const notificationsDict = {
                 articles_review: 'Articles to review',
                 payments_attention: 'Payment issues',
                 music_unavailable: 'Unplayable tracks',
+                errors_new: 'New error groups',
             },
         },
         types: {

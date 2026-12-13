@@ -26,16 +26,23 @@ function mapStatus(s: Stripe.Subscription.Status): DbStatus | null {
  * ซิงก์ subscription จาก "สถานะล่าสุดใน Stripe" (ดึงใหม่ทุกครั้ง ไม่เชื่อ payload ของ event)
  * จึงไม่กลัว event มาสลับลำดับหรือซ้ำ: เรียกกี่ครั้งผลก็เหมือนกัน
  */
-export async function syncSubscription(stripe: Stripe, subscriptionId: string): Promise<void> {
+export async function syncSubscription(stripe: Stripe, subscriptionId: string, expectedUserId?: string): Promise<void> {
   const sub = await stripe.subscriptions.retrieve(subscriptionId)
   const status = mapStatus(sub.status)
   if (!status) return
 
   const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer.id
-  let userId = sub.metadata?.user_id ?? ''
-  if (!UUID.test(userId)) userId = (await userIdForCustomer(customerId)) ?? ''
+  const fromMetadata = sub.metadata?.user_id ?? ''
+  const bound = (await userIdForCustomer(customerId)) ?? ''
+  const userId = UUID.test(fromMetadata) ? fromMetadata : bound
   if (!UUID.test(userId)) {
     console.error('[stripe] subscription without known user', sub.id)
+    return
+  }
+  // metadata, customer ที่ผูกไว้ และผู้ใช้จาก checkout ต้องเป็นคนเดียวกัน ขัดกัน = ไม่ให้สิทธิ์ใคร ต้องตรวจเอง
+  // (ไม่ throw เพราะให้ Stripe ส่งซ้ำก็ไม่หาย)
+  if ((bound && bound !== userId) || (expectedUserId && expectedUserId !== userId)) {
+    console.error('[stripe] USER MISMATCH — check manually', sub.id, customerId)
     return
   }
 
@@ -73,7 +80,7 @@ export async function handleCheckout(stripe: Stripe, session: Stripe.Checkout.Se
   // บัตร: ซิงก์ทันที ผู้ใช้ที่เด้งกลับมาจะได้สิทธิ์โดยไม่ต้องรอ customer.subscription.* มาถึง
   if (session.mode === 'subscription' && session.subscription) {
     const id = typeof session.subscription === 'string' ? session.subscription : session.subscription.id
-    await syncSubscription(stripe, id)
+    await syncSubscription(stripe, id, userId)
     return
   }
 

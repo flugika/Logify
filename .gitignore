@@ -52,3 +52,4 @@ supabase/.env
 apps/web/daily-src/
 apps/web/daily-out/
 TODO.txt
+apps/web/e2e/.auth/

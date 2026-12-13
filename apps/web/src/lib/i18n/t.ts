@@ -18,6 +18,7 @@ import { getSupportAdminDict } from './support/admin'
 import { getLegalDict } from './legal/legal'
 import { getSupportDict } from './support/support'
 import { getNotificationsDict } from './notifications/notifications'
+import { getFeaturesAdminDict } from './feature-status/admin'
 
 export function getT(locale: Locale) {
     return {
@@ -41,6 +42,7 @@ export function getT(locale: Locale) {
         supportAdmin: getSupportAdminDict(locale),
         supportLegal: getLegalDict(locale),
         noti: getNotificationsDict(locale),
+        featuresAdmin: getFeaturesAdminDict(locale),
     }
 }
 

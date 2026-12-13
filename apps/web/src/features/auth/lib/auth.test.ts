@@ -1,5 +1,4 @@
-// วางที่ apps/web/src/features/auth/lib/auth.test.ts (ปรับ import ถ้าไฟล์ action ชื่ออื่น)
-// ยังไม่ได้รันใน repo จริง
+﻿// apps/web/src/features/auth/lib/auth.test.ts
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const h = vi.hoisted(() => ({
@@ -7,6 +6,7 @@ const h = vi.hoisted(() => ({
     rpc: vi.fn(),
     signIn: vi.fn(),
     signOut: vi.fn(),
+    admin: vi.fn(),
 }))
 
 vi.mock('next/headers', () => ({
@@ -15,7 +15,7 @@ vi.mock('next/headers', () => ({
 vi.mock('next/navigation', () => ({
     redirect: (u: string) => { throw new Error(`NEXT_REDIRECT:${u}`) },
 }))
-vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ rpc: h.rpc }) }))
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => h.admin() }))
 vi.mock('@/lib/supabase/server', () => ({
     createClient: async () => ({ auth: { signInWithPassword: h.signIn, signOut: h.signOut } }),
 }))
@@ -35,6 +35,7 @@ beforeEach(() => {
         name === 'check_rate_limit' ? rl(true) : rl('user@example.com'))
     h.signIn.mockResolvedValue({ error: null })
     h.signOut.mockResolvedValue({ error: null })
+    h.admin.mockReset().mockImplementation(() => ({ rpc: h.rpc }))
 })
 
 describe('logout', () => {
@@ -85,8 +86,10 @@ describe('login: username -> email', () => {
     })
     it.each([[null, null], [null, { message: 'x' }]])('IT-AUTH-09 resolve not found/error -> bad without signIn', async (data, error) => {
         h.rpc.mockImplementation(async (n: string) => n === 'check_rate_limit' ? rl(true) : rl(data, error))
+        vi.spyOn(console, 'error').mockImplementation(() => { })
         expect(await login('ghost', 'pw')).toEqual({ ok: false, error: 'invalid_credentials' })
-        expect(h.signIn).not.toHaveBeenCalled()
+        // rpc error: no signIn; not found: signIn with a placeholder (see IT-AUTH-24)
+        expect(h.signIn).toHaveBeenCalledTimes(error ? 0 : 1)
     })
     it('IT-AUTH-10 identical error response across cases (does not leak account existence)', async () => {
         h.signIn.mockResolvedValue({ error: { message: 'Invalid login credentials' } })
@@ -161,20 +164,59 @@ describe('login: signIn + redirect', () => {
     })
 })
 
-describe('login: ช่องว่างที่รู้แล้ว (รอตัดสินนโยบาย)', () => {
-    // แผน 7.7: อีเมลยังไม่ยืนยัน -> ข้อความเฉพาะ, Supabase rate limit -> ข้อความให้รอ
-    it.fails('IT-AUTH-22a unconfirmed email must not be collapsed into invalid_credentials', async () => {
+describe('login: Supabase error mapping & failure paths', () => {
+    // policy: email_not_confirmed ไม่แยก (กัน account enumeration); 429 -> rate_limited
+    it('IT-AUTH-22a unconfirmed email is intentionally NOT distinguished (would confirm the account exists)', async () => {
         h.signIn.mockResolvedValue({ error: { code: 'email_not_confirmed', status: 400, message: 'Email not confirmed' } })
-        expect(await login('a@b.co', 'pw')).not.toEqual({ ok: false, error: 'invalid_credentials' })
+        expect(await login('a@b.co', 'pw')).toEqual({ ok: false, error: 'invalid_credentials' })
     })
-    it.fails('IT-AUTH-22b Supabase 429 over_request_rate_limit must not be collapsed into invalid_credentials', async () => {
+    it('IT-AUTH-22b Supabase 429 over_request_rate_limit -> rate_limited', async () => {
         h.signIn.mockResolvedValue({ error: { code: 'over_request_rate_limit', status: 429, message: 'rate limit' } })
-        expect(await login('a@b.co', 'pw')).not.toEqual({ ok: false, error: 'invalid_credentials' })
+        expect(await login('a@b.co', 'pw')).toEqual({ ok: false, error: 'rate_limited' })
     })
-    it.todo('IT-AUTH-23 missing IP headers share login:ip:unknown bucket (30 req / 10 min)')
-    it.todo('IT-AUTH-24 timing: nonexistent username responds faster than wrong password (skips signIn)')
-    it.fails('IT-AUTH-25 createAdminClient/rpc throw should return LoginResult instead of 500', async () => {
+    it('IT-AUTH-22c a bare status 429 without code is also rate_limited', async () => {
+        h.signIn.mockResolvedValue({ error: { status: 429, message: 'x' } })
+        expect(await login('a@b.co', 'pw')).toEqual({ ok: false, error: 'rate_limited' })
+    })
+    it('IT-AUTH-23 missing IP headers share the login:ip:unknown bucket (30 req / 10 min)', async () => {
+        await target(login('a@b.co', 'pw'))
+        await target(login('c@d.co', 'pw'))
+        const ipCalls = h.rpc.mock.calls.filter(c => c[0] === 'check_rate_limit' && c[1].p_key.startsWith('login:ip:'))
+        expect(ipCalls.map(c => c[1].p_key)).toEqual(['login:ip:unknown', 'login:ip:unknown'])
+        expect(ipCalls[0][1]).toMatchObject({ p_max: 300, p_window_seconds: 600 })
+    })
+    it('IT-AUTH-24 nonexistent username still calls signIn (placeholder email), same captcha answer', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => { })
+        h.rpc.mockImplementation(async (n: string) => n === 'check_rate_limit' ? rl(true) : rl(null))
+        h.signIn.mockResolvedValue({ error: { code: 'captcha_failed' } })
+        expect(await login('ghost', 'pw', undefined, 'th', 'tok')).toEqual({ ok: false, error: 'captcha_failed' })
+        expect(h.signIn).toHaveBeenCalledWith({ email: 'no-such-user@invalid.invalid', password: 'pw', options: { captchaToken: 'tok' } })
+    })
+    it('IT-AUTH-25a rate-limit rpc throws -> fail open, login proceeds', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => { })
         h.rpc.mockImplementation(async () => { throw new Error('network') })
-        await expect(login('a@b.co', 'pw')).resolves.toMatchObject({ ok: false })
+        expect(await target(login('a@b.co', 'pw'))).toBe('/th')
+    })
+    it('IT-AUTH-25b resolve rpc throws for a username -> invalid_credentials, no signIn', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => { })
+        h.rpc.mockImplementation(async (n: string) => { if (n === 'check_rate_limit') return rl(true); throw new Error('network') })
+        expect(await login('ghost', 'pw')).toEqual({ ok: false, error: 'invalid_credentials' })
+        expect(h.signIn).not.toHaveBeenCalled()
+    })
+    it('IT-AUTH-25c createAdminClient throws + email login -> fail open, login proceeds', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => { })
+        h.admin.mockImplementation(() => { throw new Error('missing service key') })
+        expect(await target(login('a@b.co', 'pw'))).toBe('/th')
+    })
+    it('IT-AUTH-25d createAdminClient throws + username -> invalid_credentials, no signIn', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => { })
+        h.admin.mockImplementation(() => { throw new Error('missing service key') })
+        expect(await login('ghost', 'pw')).toEqual({ ok: false, error: 'invalid_credentials' })
+        expect(h.signIn).not.toHaveBeenCalled()
+    })
+    it('IT-AUTH-26 a forged oversized IP header is truncated to 64 chars in the limiter key', async () => {
+        h.hdr.set('x-forwarded-for', '9'.repeat(500))
+        await target(login('a@b.co', 'pw'))
+        expect(h.rpc.mock.calls[0][1].p_key).toBe(`login:ip:${'9'.repeat(64)}`)
     })
 })

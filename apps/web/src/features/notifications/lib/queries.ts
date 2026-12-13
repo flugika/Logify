@@ -10,6 +10,7 @@ export async function listNotifications(opts: { limit?: number; before?: string 
   const { data, error } = await sb.rpc('notif_list', {
     p_limit: opts.limit ?? 20, p_before: opts.before ?? null, p_unread: opts.unreadOnly ?? false,
   })
+  if (error) console.error('[listNotifications]', error)
   if (error || !data) return { items: [], unread: 0, hasMore: false }
   const d = data as { items: unknown[]; unread: number; has_more: boolean }
   return { items: toItems((d.items ?? []) as NotifRow[]), unread: d.unread ?? 0, hasMore: !!d.has_more }
@@ -20,7 +21,7 @@ export const getUnreadCount = cache(async (): Promise<number> => {
   try {
     const sb = await createClient()
     const { data } = await sb.rpc('notif_unread_count')
-    return typeof data === 'number' ? data : 0
+    return typeof data === 'number' && Number.isFinite(data) ? data : 0
   } catch { return 0 }
 })
 

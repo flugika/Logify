@@ -15,7 +15,10 @@ declare global {
     interface Window { turnstile?: Turnstile; __turnstileLoad?: Promise<void> }
 }
 
-const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ''
+const SITE_KEY =
+    process.env.NODE_ENV === 'development'
+        ? '1x00000000000000000000AA'
+        : process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ''
 export const captchaEnabled = SITE_KEY.length > 0
 
 function loadScript(): Promise<void> {

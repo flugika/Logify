@@ -33,10 +33,10 @@ describe('ThemeToggle', () => {
     it('CT-THEME-02 is a non-submitting button with an accessible name', async () => {
         const b = await mount('system')
         expect(b.getAttribute('type')).toBe('button')
-        expect(b.getAttribute('aria-label')).toBe(labels.theme)
+        expect(b.getAttribute('aria-label')).toBe(`${labels.theme}: ${labels.system}`)
     })
-    // F-NEW-48: aria-label replaces the visible text as the accessible name, so the current theme is not announced
-    it.fails('CT-THEME-03 accessible name includes the visible current theme (WCAG 2.5.3 Label in Name)', async () => {
+    // F-NEW-48 (fixed): aria-label now includes the visible current theme
+    it('CT-THEME-03 accessible name includes the visible current theme (WCAG 2.5.3 Label in Name)', async () => {
         const b = await mount('dark')
         expect(b.getAttribute('aria-label')).toContain(labels.dark)
     })

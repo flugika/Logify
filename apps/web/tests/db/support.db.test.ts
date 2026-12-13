@@ -1,4 +1,4 @@
-// apps/web/tests/db/support.db.test.ts   P1  (not yet run against a real DB)
+// apps/web/tests/db/support.db.test.ts   P1
 // 20261123000001_support.sql + 20261123000004_support_read_split.sql: submit (rate limit 3 levels, dedupe), staff RPCs, read-split, event log.
 // submit is called as postgres (its privileges are checked in DB-SUP-01). Staff RPCs run through act() (no rollback) as signed-in users.
 // Plain failing tests = unknown whether the DB is wrong; if red, that IS the finding (docs/test-findings.md).

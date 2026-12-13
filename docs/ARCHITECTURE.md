@@ -107,7 +107,7 @@ Two Supabase clients exist on the server: a **user client** (acts with the calle
 | Sharing | `share_events`, `share_links`, `share_presets`, `share_rate_hits` |
 | Moderation and support | `reports`, `report_topics`, `moderation_log`, `support_tickets`, `support_events` |
 | Notifications | `notifications`, `notification_seen`, `notification_prefs`, `push_subscriptions`, `staff_push_state` |
-| Billing and entitlements | `plans`, `features`, `plan_features`, `subscriptions`, `user_entitlement_overrides`, `billing_customers`, `billing_payments` |
+| Billing and entitlements | `plans`, `features`, `plan_features`, `subscriptions`, `user_entitlement_overrides`, `billing_customers`, `billing_payments`, `feature_status` |
 | Infrastructure | `rate_limits`, `ai_cache`, `app_config` |
 
 ### 3.2 Core relationships
@@ -235,6 +235,7 @@ _plan_of(user)            service_role only
 
 _entitlement(user, key)   service_role only
   an unexpired per-user override wins over the plan's plan_features row
+  returns nothing unless feature_state(key) = 'live'
 
 has_feature(key)          authenticated, reads auth.uid()
 feature_limit(key)        authenticated, 0 when missing or malformed
@@ -258,6 +259,20 @@ my_entitlements()         authenticated, everything as one JSON document
 2. Add the key to `FEATURES` in `lib/entitlements/catalog.ts`.
 3. Add an icon to `FEATURE_ICON` and th/en copy to `FEATURE_TEXT`; TypeScript fails the build if either is missing.
 4. Put the key in a group in `FEATURE_GROUPS` to show it in the plan comparison, or add it to `NOT_IN_COMPARISON` in `plus-features.test.ts` to hide it on purpose.
+
+### 6.5 Feature status
+
+`feature_status(feature_key, status, reason, until, updated_at, updated_by)`; a missing row is `live`.
+`feature_state(key)` resolves expiry (`off` with a past `until` is `live`) and returns `live` on any error (fail open, so a read problem does not take the site down; Plus access still fails closed).
+
+| Layer | Mechanism |
+|---|---|
+| Plus keys | `_entitlement` filters on `feature_state(key) = 'live'`: RLS, triggers, `has_feature`, `my_entitlements` follow |
+| Site keys | `trg_feature_guard('<key>')` BEFORE INSERT triggers raise `feature_disabled:<key>` (errcode `P0001`); deletes (unlike, unfollow) stay allowed; admins bypass except sign-up |
+| Pages | `access.ts` `switch` + `gatePage` render the status notice |
+| UI | `getStatusMap()` (one `feature_status_public()` call per request) drives badges and hidden buttons |
+
+Writes go through `admin_set_feature_status` (admin only, logged to `moderation_log`). Guards sit on tables, so they cover RPCs and direct REST calls alike. `auth.users` carries the sign-up guard; GoTrue reports the failure as `unexpected_failure`, so the sign-up page also checks the status first.
 
 ## 7. Billing flow
 
@@ -430,6 +445,8 @@ Current status of each finding is tracked in [`test-findings.md`](test-findings.
 - **Per-environment config** (`app_config.storage_public_base`) must be set after migrating a new environment, or media validation will reference the wrong bucket.
 - **YouTube dependency.** Embeds can disappear or be restricted; the system degrades by marking tracks unavailable and keeping articles readable. Provider terms must be rechecked when the player UI changes.
 - **Payments scope.** Only Plus subscriptions are live; author subscriptions, book checkout, tax, and payout need provider and legal review first.
+- **Feature status guards cover inserts and content edits; reading is not switchable yet.**
+- **Sign-up errors from the auth trigger surface as a generic failure.**
 
 ## 15. Decision log
 
@@ -448,3 +465,4 @@ Current status of each finding is tracked in [`test-findings.md`](test-findings.
 | HMAC-signed share URLs | Crawlers cannot authenticate | Secret management; unsigned means no Plus preview |
 | Soft delete with a purge window | Recoverability and moderation evidence | Extra job and storage cleanup logic |
 | Snapshot tests for privileges | Accidental grants fail CI | Intended changes need a reviewed snapshot update |
+| One status table with DB guard triggers | One place to pause anything, enforced for direct API calls | Each new site switch needs a guard trigger |

@@ -96,8 +96,7 @@ describe('report admin actions', () => {
         expect(revalidatePath).not.toHaveBeenCalled()
     })
 
-    // Same ordering issue as support (F-NEW-34): arguments are validated before the guard
-    it.fails('IT-REPA-09 non-staff gets notFound even for a malformed id', async () => {
+    it('IT-REPA-09 non-staff gets notFound even for a malformed id', async () => {
         h.requireModerator.mockRejectedValue(new Error('NEXT_NOT_FOUND'))
         await expect(resolveReports({ articleId: 'not-a-uuid', action: 'hide' })).rejects.toThrow('NEXT_NOT_FOUND')
     })

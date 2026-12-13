@@ -6,29 +6,29 @@ import { COLOR_TOKENS, PALETTE } from '@/lib/palette'
 const WHEEL = ['wine', 'accent', 'olive', 'teal', 'indigo', 'plum'] // ต้องตรง WHEEL ใน mood-palette.ts
 
 describe('moodPalette', () => {
-  it('1 mood → [m, สีถัดไป, สีก่อนหน้า] (analogous)', () => {
+  it('1 mood -> [m, next hue, previous hue] (analogous)', () => {
     expect(moodPalette(['wine'])).toEqual({ tokens: ['wine', 'accent', 'plum'], real: 1 })
     expect(moodPalette(['teal'])).toEqual({ tokens: ['teal', 'indigo', 'olive'], real: 1 })
   })
-  it('2 moods → เติมเพื่อนบ้านของตัวที่สองที่ไม่ซ้ำ', () => {
+  it('2 moods -> adds a neighbour of the second mood that is not already used', () => {
     expect(moodPalette(['wine', 'accent'])).toEqual({ tokens: ['wine', 'accent', 'olive'], real: 2 })
   })
-  it('3+ moods → ใช้ 3 ตัวแรกตามจริง', () => {
+  it('3+ moods -> uses the first 3 as given', () => {
     expect(moodPalette(['wine', 'accent', 'olive', 'teal'])).toEqual({ tokens: ['wine', 'accent', 'olive'], real: 3 })
   })
-  it('ว่าง/token ไม่รู้จัก → ใช้ fallback accent, real = 1', () => {
+  it('empty or unknown tokens -> fallback accent, real = 1', () => {
     expect(moodPalette([])).toEqual({ tokens: ['accent', 'olive', 'wine'], real: 1 })
     expect(moodPalette(['nope'])).toEqual({ tokens: ['accent', 'olive', 'wine'], real: 1 })
   })
-  it('fallback ที่กำหนดเองใช้ได้; ที่ไม่รู้จักถอยเป็น accent', () => {
+  it('a custom fallback works; an unknown one falls back to accent', () => {
     expect(moodPalette([], 'indigo').tokens).toEqual(['indigo', 'plum', 'teal'])
     expect(moodPalette([], 'zzz').tokens[0]).toBe('accent')
   })
-  it('token ที่ไม่รู้จักปนกับของจริง → ข้ามตัวที่ไม่รู้จัก', () => {
+  it('unknown tokens mixed with real ones are skipped', () => {
     expect(moodPalette(['nope', 'olive']).tokens[0]).toBe('olive')
   })
 
-  it('ทุกชุดอินพุต (ยาว 0–3 จาก WHEEL ∪ unknown) ได้ 3 สีไม่ซ้ำและอยู่ใน WHEEL', () => {
+  it('every input (0-3 tokens from WHEEL plus an unknown one) gives 3 distinct colours inside WHEEL', () => {
     const pool = [...WHEEL, 'x']
     const inputs: string[][] = [[]]
     for (const a of pool) { inputs.push([a]); for (const b of pool) { inputs.push([a, b]); for (const c of pool) inputs.push([a, b, c]) } }
@@ -43,16 +43,16 @@ describe('moodPalette', () => {
   })
 
   // F-NEW-32
-  it.fails('real นับเฉพาะสีที่ไม่ซ้ำ: [wine, wine] → 1 (ปัจจุบันได้ 2)', () => {
+  it('real counts distinct colours only: [wine, wine] -> 1', () => {
     expect(moodPalette(['wine', 'wine']).real).toBe(1)
   })
 })
 
 describe('moodPalette ↔ lib/palette.ts (parity)', () => {
-  it('WHEEL เป็นเซ็ตเดียวกับ COLOR_TOKENS', () => {
+  it('WHEEL is the same set as COLOR_TOKENS', () => {
     expect([...WHEEL].sort()).toEqual([...COLOR_TOKENS].sort())
   })
-  it('WHEEL เรียงตาม hue วนรอบ (เพื่อนบ้านบนวงสี = เพื่อนบ้านตามเฉดจริง)', () => {
+  it('WHEEL is ordered by hue around the circle (wheel neighbours = real hue neighbours)', () => {
     const hues = WHEEL.map((t) => PALETTE[t as keyof typeof PALETTE].hue)
     let descents = 0
     for (let i = 0; i < hues.length; i++) if (hues[(i + 1) % hues.length] < hues[i]) descents++

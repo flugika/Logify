@@ -87,5 +87,11 @@ describe('verifyCard', () => {
             expect(verifyCard(slug, O(CUSTOM), signCard(slug, O(CUSTOM)))).toBe(true)
         }
     })
-    it.todo('UT-SIGN-15 (policy) sig has no expiration and is not bound to user: expired Plus still renders custom bg')
+    it('UT-SIGN-15 (policy) sig does not expire, so links already shared keep rendering', () => {
+        const s = signCard(SLUG, O(CUSTOM))
+        vi.useFakeTimers()
+        vi.setSystemTime(new Date('2099-01-01'))
+        expect(verifyCard(SLUG, O(CUSTOM), s)).toBe(true)
+        vi.useRealTimers()
+    })
 })

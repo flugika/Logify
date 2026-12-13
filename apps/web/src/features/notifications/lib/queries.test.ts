@@ -36,7 +36,7 @@ describe('listNotifications', () => {
         expect(await listNotifications()).toEqual({ items: [], unread: 0, hasMore: false })
     })
     // F-B6-06: an RPC failure looks exactly like "no notifications" and nothing is logged
-    it.fails('IT-NOTIF-Q04 an RPC error is logged', async () => {
+    it('IT-NOTIF-Q04 an RPC error is logged', async () => {
         sb.on('rpc:notif_list', { error: { message: 'boom' } })
         await listNotifications()
         expect(console.error).toHaveBeenCalled()
@@ -50,7 +50,7 @@ describe('getUnreadCount / getStaffCounts', () => {
         sb.reset(); expect(await getUnreadCount()).toBe(0)
         h.create.mockRejectedValue(new Error('no cookies')); expect(await getUnreadCount()).toBe(0)
     })
-    it.fails('IT-NOTIF-Q06 NaN from the RPC is not passed to the badge', async () => {
+    it('IT-NOTIF-Q06 NaN from the RPC is not passed to the badge', async () => {
         sb.on('rpc:notif_unread_count', { data: Number.NaN })
         expect(Number.isFinite(await getUnreadCount())).toBe(true)
     })

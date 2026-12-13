@@ -1,6 +1,8 @@
 // วางที่ src/features/subscription/actions.ts
 'use server'
 
+import { createHash } from 'node:crypto'
+import type Stripe from 'stripe'
 import { getAuthUser } from '@/lib/auth/session'
 import { isLocale } from '@/lib/i18n'
 import { createClient } from '@/lib/supabase/server'
@@ -28,17 +30,27 @@ export type SubResult =
 /** สิทธิ์ที่ยังมีชีวิตอยู่จริง (หมดเวลาแล้วไม่นับ; past_due นับเพราะยังอยู่ในช่วงเกรซ) */
 async function liveSubscription(userId: string): Promise<{ provider: string | null; status: string } | null> {
   const sb = await createClient()
+  // มีได้สองแถว: สิทธิ์ที่ให้ด้วยมือ + สิทธิ์ที่จ่ายเงิน
   const { data, error } = await sb
     .from('subscriptions')
     .select('provider,status,current_period_end')
     .eq('user_id', userId)
     .in('status', ['active', 'trialing', 'past_due'])
-    .maybeSingle<{ provider: string | null; status: string; current_period_end: string | null }>()
   if (error) throw error
-  if (!data) return null
-  const lapsed = data.current_period_end != null && new Date(data.current_period_end) <= new Date()
-  if (lapsed && data.status !== 'past_due') return null
-  return { provider: data.provider, status: data.status }
+  const rows = (data ?? []) as { provider: string | null; status: string; current_period_end: string | null }[]
+  const live = rows.filter((r) =>
+    r.status === 'past_due' || r.current_period_end == null || new Date(r.current_period_end) > new Date())
+  // แถวที่ไม่ใช่ PromptPay ต้องมาก่อน เพราะเป็นตัวที่ห้ามซื้อซ้ำ
+  const hit = live.find((r) => r.provider !== PROVIDER_PROMPTPAY) ?? live[0]
+  return hit ? { provider: hit.provider, status: hit.status } : null
+}
+
+const CHECKOUT_DEDUPE_MS = 60_000
+
+/** กดซ้ำด้วยพารามิเตอร์เดิมภายในนาทีเดียวกัน = session เดียวกัน (ผูกกับเวลา ไม่ให้ได้ session เก่ากลับมาทั้งวัน) */
+function checkoutKey(params: Stripe.Checkout.SessionCreateParams): string {
+  const bucket = Math.floor(Date.now() / CHECKOUT_DEDUPE_MS)
+  return `checkout:${createHash('sha256').update(JSON.stringify(params)).digest('hex')}:${bucket}`
 }
 
 /**
@@ -71,24 +83,24 @@ export async function startCheckout(option: string, locale: string): Promise<Che
       success_url: `${base}/${locale}/settings/plan?checkout=success`,
       cancel_url: `${base}/${locale}/plus?checkout=cancel`,
     }
-    const stripe = getStripe()
-    const session = isPromptPay
-      ? await stripe.checkout.sessions.create({
+    const params: Stripe.Checkout.SessionCreateParams = isPromptPay
+      ? {
         ...common,
         mode: 'payment',
         allowed_payment_method_types: ['promptpay'],
         line_items: [{ price: price.id, quantity: 1 }],
         metadata: { user_id: user.id, kind: 'promptpay', option },
         payment_intent_data: { metadata: { user_id: user.id, option } },
-      })
-      : await stripe.checkout.sessions.create({
+      }
+      : {
         ...common,
         mode: 'subscription',
         allowed_payment_method_types: ['card'],
         line_items: [{ price: price.id, quantity: 1 }],
         metadata: { user_id: user.id, option },
         subscription_data: { metadata: { user_id: user.id } },
-      })
+      }
+    const session = await getStripe().checkout.sessions.create(params, { idempotencyKey: checkoutKey(params) })
 
     return session.url ? { ok: true, url: session.url } : { ok: false, code: 'error' }
   } catch (e) {

@@ -12,7 +12,7 @@ import { AuthHeading } from './AuthHeading'
 import { authHref } from '../lib/auth-href'
 import { focusFirstInvalid } from '../lib/focus-invalid'
 
-type Errors = { identifier?: string; password?: string; general?: string }
+type Errors = { identifier?: string; password?: string; general?: string; captcha?: string; captchaFailed?: string }
 
 export function LoginForm({ locale, next }: { locale: Locale; next?: string }) {
     const t = getT(locale)
@@ -40,10 +40,11 @@ export function LoginForm({ locale, next }: { locale: Locale; next?: string }) {
         }
 
         if (captchaEnabled && !captcha) {
-            setErrors({ general: t.auth.required })
+            setErrors({ captcha: t.auth.captchaRequired })
             return
         }
 
+        inFlight.current = true
         setBusy(true)
         setErrors({})
         try {
@@ -55,7 +56,10 @@ export function LoginForm({ locale, next }: { locale: Locale; next?: string }) {
                 setCaptcha(undefined)
                 setCaptchaReset((n) => n + 1)
                 setBusy(false)
-                setErrors({ general: res.error === 'rate_limited' ? t.auth.tooManyAttempts : t.auth.invalidCredentials })
+                setErrors(
+                    res.error === 'captcha_failed' ? { captchaFailed: t.auth.captchaFailed }
+                        : { general: res.error === 'rate_limited' ? t.auth.tooManyAttempts : t.auth.invalidCredentials }
+                )
             }
             // คง busy ไว้จนหน้าเปลี่ยน กันกดซ้ำระหว่างรอ redirect
         } catch (err) {
@@ -63,8 +67,11 @@ export function LoginForm({ locale, next }: { locale: Locale; next?: string }) {
             const digest = (err as { digest?: unknown } | null)?.digest
             if (typeof digest === 'string' && digest.startsWith('NEXT_REDIRECT')) return
             console.error('[login] action threw', err)
+            inFlight.current = false
+            setCaptcha(undefined)
+            setCaptchaReset((n) => n + 1)
             setBusy(false)
-            setErrors({ general: t.auth.genericError })   // ข้อความ "เกิดข้อผิดพลาด" ไม่ใช่ "รหัสผ่านไม่ตรง"
+            setErrors({ general: t.auth.genericError })
         }
     }
 
@@ -99,7 +106,16 @@ export function LoginForm({ locale, next }: { locale: Locale; next?: string }) {
                     <p id="login-error" role="alert" className="text-sm text-danger-text">{errors.general}</p>
                 )}
 
-                <Captcha onToken={setCaptcha} resetSignal={captchaReset} />
+                <Captcha onToken={(token) => {
+                    setCaptcha(token)
+                    if (token) setErrors((e) => ({ ...e, captcha: undefined }))
+                }} resetSignal={captchaReset} />
+                {errors.captcha && (
+                    <p role="alert" className="text-sm text-danger-text">{errors.captcha}</p>
+                )}
+                {errors.captchaFailed && (
+                    <p role="alert" className="text-sm text-danger-text">{errors.captchaFailed}</p>
+                )}
 
                 <button type="submit" disabled={busy} aria-busy={busy} className="btn btn-primary h-11 w-full">
                     {busy && <Spinner />}

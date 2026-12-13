@@ -1,4 +1,4 @@
-// apps/web/tests/db/sec-extra.db.test.ts   P1  (not yet run against a real DB)
+// apps/web/tests/db/sec-extra.db.test.ts   P1
 // Gaps left by privileges / integrity / engagement tests:
 //   20261121000002 _as_user wrapper identity · 20261125000000 app_config (storage base) · column-specific links trigger
 //   20261113000005 _rl_over helper · 20261121000004 hygiene (indexes / policies)
@@ -25,9 +25,8 @@ describe.skipIf(!DB_URL)('DB security extras (DB-SEC)', () => {
             await q('savepoint s1'); await q('select public._as_user($1::uuid)', [u]); expect(await uid()).toBe(u)
             await q('rollback to savepoint s1'); expect(await uid()).toBeNull()
         }))
-        // F-B5-04 (P3: PostgREST runs one RPC per transaction, but a SQL caller that chains *_svc calls inherits the previous user)
-        // CONFIRMED (first run): auth.uid() stays userA -> it.fails until the *_svc wrappers restore the previous identity
-        it.fails('DB-SEC-03 after record_view_svc(userA) returns, auth.uid() is not still userA for the rest of the transaction', () => inTx(async () => {
+        // F-B5-04 (fixed in 20261212000007_svc_restore_identity): *_svc wrappers restore the previous identity
+        it('DB-SEC-03 after record_view_svc(userA) returns, auth.uid() is not still userA for the rest of the transaction', () => inTx(async () => {
             const [a, au] = [await mkUser('a'), await mkUser('au')]; const art = await mkArticle(au)
             await as('service', async () => {
                 await q('select public.record_view_svc($1::uuid, $2::uuid, $3, 5000, 50)', [a, art, `u:${a}`])
@@ -49,7 +48,7 @@ describe.skipIf(!DB_URL)('DB security extras (DB-SEC)', () => {
             expect(v!.endsWith('/')).toBe(true)
         })
         // F-B5-03: nothing stops a value without the trailing slash; every legitimate cover is then rejected ("...publicarticle-covers/")
-        it.fails('DB-SEC-06 a storage_public_base without a trailing slash cannot be saved', () => inTx(async () => {
+        it('DB-SEC-06 a storage_public_base without a trailing slash cannot be saved', () => inTx(async () => {
             await expect(q(`update public.app_config set value = 'https://cdn.dbt.test/public' where key = 'storage_public_base'`)).rejects.toBeTruthy()
         }))
         it('DB-SEC-07 changing the base moves the accepted prefix for covers, inline images and avatars', () => inTx(async () => {

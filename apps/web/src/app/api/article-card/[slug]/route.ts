@@ -20,6 +20,9 @@ const ERR = { not_found: 404, bad_range: 400, too_long: 422, stale: 409 } as con
 // ตั้ง SHARE_TIMING=1 ใน .env.local เพื่อดูว่าแต่ละขั้นกินกี่ ms (ปิดอยู่ตามค่าเริ่มต้น ไม่กระทบผลลัพธ์)
 const TIMING = process.env.SHARE_TIMING === '1'
 
+const limited = (wait: number) =>
+    new NextResponse('rate_limited', { status: 429, headers: { 'Retry-After': String(wait), 'Cache-Control': 'no-store' } })
+
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
     const t0 = performance.now()
     const { slug: rawSlug } = await params
@@ -33,6 +36,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     const code = sp.get('c')
     let linkSig: string | null = null
     if (code) {
+        // นับโควตาก่อนค้น DB กันการยิงสุ่มโค้ด (คำขอ ?c= เป็น og เสมอ จึงไม่นับซ้ำด้านล่าง)
+        const wait = await rateHit('og')
+        if (wait) return limited(wait)
         const link = await resolveShareLink(code, slug)
         if (!link) return new NextResponse('link_not_found', { status: 404 })
         sp = new URLSearchParams(link.query)
@@ -59,9 +65,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     // กัน spam: ตรวจก่อนเรนเดอร์ (satori กิน CPU) — หลังเช็กสิทธิ์ เพื่อไม่ให้คำขอที่ถูกปฏิเสธมากินโควตา
     const scope: LimitScope = isOg ? 'og' : hd ? 'hd' : sp.get('dl') === '1' ? 'download' : 'preview'
     const t1 = performance.now()
-    const wait = await rateHit(scope)
+    const wait = code ? null : await rateHit(scope)
     const t2 = performance.now()
-    if (wait) return new NextResponse('rate_limited', { status: 429, headers: { 'Retry-After': String(wait), 'Cache-Control': 'no-store' } })
+    if (wait) return limited(wait)
 
     let r: Awaited<ReturnType<typeof renderArticleCard>>
     try {
@@ -83,7 +89,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
         const bytes = (await r.res.clone().arrayBuffer()).byteLength
         console.log(`[card-timing] raster+encode ${Math.round(performance.now() - t4)}ms · png ${(bytes / 1024).toFixed(0)}KB`)
     }
-    if ('error' in r) return new NextResponse(r.error, { status: ERR[r.error] })
+    if ('error' in r) return new NextResponse(r.error, { status: ERR[r.error] ?? 500 })
 
     // ผลลัพธ์ขึ้นกับสิทธิ์ผู้ใช้ → ห้ามแคชร่วม
     if (isOg && process.env.NODE_ENV === 'production') {

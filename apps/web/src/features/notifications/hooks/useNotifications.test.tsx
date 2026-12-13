@@ -96,7 +96,7 @@ describe('loadMore / markRead / markAll', () => {
     // F-B9-02 (found while writing this test): `was` is set inside the setItems updater, which React runs later (during render),
     // so `if (was) setUnread(...)` reads it too early and the badge is never decremented here; it only catches up when the realtime
     // refresh arrives. Fix: look the item up in `items` before calling setItems (or derive unread from the list).
-    it.fails('UT-UNT-09b markRead also lowers the unread counter immediately (and never below 0)', async () => {
+    it('UT-UNT-09b markRead also lowers the unread counter immediately (and never below 0)', async () => {
         const { result } = hook(); await settle()
         await act(async () => { await result.current.markRead('1') }); expect(result.current.unread).toBe(0)
         await act(async () => { await result.current.markRead('1') }); expect(result.current.unread).toBe(0)

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MIN_PASSWORD } from '@/features/auth/lib/password-policy'
 
+vi.mock('server-only', () => ({}))
 vi.mock('@/features/auth/lib/password-policy', () => ({ MIN_PASSWORD: 8 }))
 const m = vi.hoisted(() => ({ uid: vi.fn(), createClient: vi.fn(), from: vi.fn(), auth: { updateUser: vi.fn(), reauthenticate: vi.fn() } }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: m.createClient }))
@@ -86,7 +87,7 @@ describe('updateProfile — validation', () => {
     expect(Object.keys(upd).sort()).toEqual(['bio', 'facebook_url', 'instagram_url', 'pen_name', 'tagline', 'theme_clip_id', 'website_url', 'x_url'])
   })
   // F-NEW-31 (P3): pen name ที่เป็นแค่ zero-width space ผ่าน trim()+length>0 → ชื่อที่มองไม่เห็นบนโปรไฟล์/การ์ด
-  it.fails('UT-PQ-08: invisible-only pen name is rejected', async () => {
+  it('UT-PQ-08: invisible-only pen name is rejected', async () => {
     expect(await updateProfile(form({ penName: '\u200B\u200B' }))).toEqual({ ok: false, error: 'invalid_input' })
   })
 })
@@ -120,7 +121,7 @@ describe('updateProfile — images (storage URL ownership)', () => {
   })
   // F-NEW-29 (P2): เช็กแค่ startsWith(prefix ของโฟลเดอร์ตัวเอง) → "<uid>/../<อีกคน>/x.jpg" ผ่าน และเบราว์เซอร์/Storage normalize ไปชี้ไฟล์ของคนอื่น
   // (books/actions.ts กันด้วย regex ชื่อไฟล์ ^[\w-]+\.(webp|jpe?g|png)$ จึงไม่มีช่องนี้)
-  it.fails('SEC-PQ-14: path traversal out of own folder is rejected', async () => {
+  it('SEC-PQ-14: path traversal out of own folder is rejected', async () => {
     for (const evil of [own(`../${OTHER}/a.jpg`), own(`%2e%2e/${OTHER}/a.jpg`), own('..%2f' + OTHER + '/a.jpg')])
       expect(await updateProfile(form(), { avatarPath: evil }), evil).toEqual({ ok: false, error: 'invalid_input' })
   })
@@ -224,7 +225,7 @@ describe('changePassword', () => {
     expect(await changePassword('x'.repeat(73))).toEqual({ ok: false, error: 'invalid_input' })
   })
   // F-NEW-30 (P3): คอมเมนต์บอก "bcrypt ตัดที่ 72 ไบต์" แต่โค้ดนับ UTF-16 unit — รหัสผ่านภาษาไทย 25 ตัว = 75 ไบต์ ผ่านการเช็กแล้วโดนตัด/ถูก GoTrue ปฏิเสธเป็น password_failed ที่ไม่บอกเหตุผล
-  it.fails('UT-CP-03: limit is enforced in bytes, not characters', async () => {
+  it('UT-CP-03: limit is enforced in bytes, not characters', async () => {
     expect(await changePassword('ก'.repeat(25))).toEqual({ ok: false, error: 'invalid_input' })
   })
   it('SEC-CP-04: guest → unauthenticated', async () => {

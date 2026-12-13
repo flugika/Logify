@@ -104,7 +104,7 @@ describe.each(cases)('%s', (_name, fn, rpcName, idKey) => {
   })
 
   // F-NEW-24 (P3): ข้อผิดพลาดจาก RPC/เครือข่ายถูกกลืนเงียบ ไม่มี console.error (ต่างจาก share/view-stats ที่ log) → debug ใน production ไม่ได้
-  it.fails('OBS-ENG-15: RPC failures are logged', async () => {
+  it('OBS-ENG-15: RPC failures are logged', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => { })
     m.rpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
     await fn(ID, true)

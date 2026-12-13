@@ -75,6 +75,8 @@ export const authDict = {
             hook: 'ท่อนที่เลือก 1:12 – 1:40',
             caption: 'ตัวอย่างเรื่องบน Logify: ข้อความหนึ่งท่อน เพลงหนึ่งท่อน',
         },
+        captchaFailed: 'ยืนยันตัวตนไม่สำเร็จ ลองอีกครั้ง',
+        captchaRequired: 'กรุณายืนยันว่าคุณไม่ใช่บอตก่อนเข้าสู่ระบบ',
     },
     en: {
         emailOrUsername: 'Email or Username',
@@ -150,6 +152,8 @@ export const authDict = {
             hook: 'Chosen hook 1:12 – 1:40',
             caption: 'A story on Logify: one passage, one stretch of a song.',
         },
+        captchaFailed: 'Verification failed. Please try again.',
+        captchaRequired: 'Please complete the captcha before logging in.',
     },
 } as const
 

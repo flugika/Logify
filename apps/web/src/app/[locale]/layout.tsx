@@ -11,6 +11,7 @@ import { ThemeFavicon } from '@/components/preferences/ThemeFavicon'
 import SmoothScroll from '@/components/layout/SmoothScroll'
 import { Footer } from '@/components/layout/Footer'
 import { PageScrollbar } from '@/components/ui/PageScrollbar'
+import { ClientErrorReporter } from '@/features/errors/components/ClientErrorReporter'
 
 const sans = Noto_Sans_Thai({ subsets: ['thai', 'latin'], variable: '--font-sans', display: 'swap' })
 const serif = Noto_Serif_Thai({ subsets: ['thai', 'latin'], variable: '--font-serif', display: 'swap' })
@@ -57,6 +58,7 @@ export default async function RootLayout({ children, params }: { children: React
         <script dangerouslySetInnerHTML={{ __html: FAVICON_SCRIPT }} />
       </head>
       <body className="flex min-h-dvh flex-col font-sans antialiased">
+        <ClientErrorReporter />
         <ThemeFavicon />
         <SmoothScroll />
         <PageScrollbar />

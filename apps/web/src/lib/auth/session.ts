@@ -32,6 +32,7 @@ export const getSession = cache(async (): Promise<Session> => {
         .from('users')
         .select('username, pen_name, avatar_path, role')
         .eq('id', user.id)
+        .is('deleted_at', null)
         .single()
     if (error) console.error('[getSession] profile load failed', error)
 

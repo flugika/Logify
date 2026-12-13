@@ -38,7 +38,7 @@ describe('getArticleStats', () => {
   })
 
   // F-NEW-23 (P3): regex /^[0-9a-f-]{36}$/ รับ "-" 36 ตัว / hex ปนขีดผิดรูป → ยิงไปถึง DB แล้วได้ cast error (แทนที่จะตัดทิ้งก่อน) ใช้ regex UUID เต็มรูปแบบเหมือน engagement/actions.ts
-  it.fails('SEC-VS-05: malformed 36-char id never reaches the DB', async () => {
+  it('SEC-VS-05: malformed 36-char id never reaches the DB', async () => {
     expect(await getArticleStats('-'.repeat(36))).toBeNull()
     expect(m.rpc).not.toHaveBeenCalled()
   })
@@ -116,7 +116,7 @@ describe('getArticleInsights', () => {
   })
 
   // F-NEW-25 (P3): non-owner ได้ {views:null, shares:null} แต่ getArticleStats/getShareStats คืน null → ผู้เรียกที่เช็ก `if (!insights)` จะผ่านและ render แผงสถิติว่างของบทความคนอื่น
-  it.fails('SEC-VI-08: non-owner (both null, no error) returns null like the single-stat helpers', async () => {
+  it('SEC-VI-08: non-owner (both null, no error) returns null like the single-stat helpers', async () => {
     expect(await getArticleInsights(ID)).toBeNull()
   })
 })

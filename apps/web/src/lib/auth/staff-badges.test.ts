@@ -46,12 +46,12 @@ describe('getStaffBadges', () => {
     await expect(getStaffBadges()).resolves.toBeDefined()
   })
   // F-NEW-26 (P3): คอมเมนต์ในโค้ดบอก "ล้มเหลว = 0" แต่เมื่อ throw คืน {} → badges.reports เป็น undefined (type บอก number)
-  it.fails('IT-SB-06: on thrown failure known keys are 0, not undefined', async () => {
+  it('IT-SB-06: on thrown failure known keys are 0, not undefined', async () => {
     m.createClient.mockRejectedValue(new Error('cookies'))
     expect(await getStaffBadges()).toEqual({ reports: 0, support: 0 })
   })
   // F-NEW-27 (P3): Number('abc') = NaN ไม่ถูกกัน (reports กันด้วย typeof แต่ support ไม่)
-  it.fails('IT-SB-07: support count is always finite', async () => {
+  it('IT-SB-07: support count is always finite', async () => {
     byName({ admin_support_counts: { data: { new: 'abc' } } })
     expect(Number.isFinite((await getStaffBadges()).support)).toBe(true)
   })

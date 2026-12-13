@@ -43,7 +43,9 @@ function parse(input: BookInput, uid: string): { ok: true; row: Row } | ReturnTy
     let cover: string | null = null
     const coverUrl = String(input.coverUrl ?? '')
     if (coverUrl) {
-        const prefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/book-covers/${uid}/`
+        const base = process.env.NEXT_PUBLIC_SUPABASE_URL
+        if (!base) return fail('cover') // fail closed: ห้ามสร้าง prefix "undefined/..."
+        const prefix = `${base}/storage/v1/object/public/book-covers/${uid}/`
         const rest = coverUrl.startsWith(prefix) ? coverUrl.slice(prefix.length) : ''
         if (!/^[\w-]+\.(webp|jpe?g|png)$/i.test(rest)) return fail('cover')
         cover = coverUrl
@@ -135,7 +137,8 @@ export async function requestBookDomain(rawUrl: string): Promise<{ ok: true } | 
     if (!uid) return { ok: false, error: 'login' }
     const url = normalizeUrl(rawUrl)
     const host = url ? hostOf(url)?.replace(/^www\./, '') : null
-    if (!url || !host || !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host)) {
+    // โดเมนจริงเท่านั้น: TLD เป็นตัวอักษร (ตัด IPv4 / 0x7f.1 ออก; IPv6 ถูกตัดที่ normalizeUrl อยู่แล้ว)
+    if (!url || !host || !/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(host)) {
         return { ok: false, error: 'invalid' }
     }
     const sb = await createClient()

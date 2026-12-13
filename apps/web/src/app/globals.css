@@ -10449,3 +10449,976 @@ html[data-sb='custom'] .sp-list {
     transform: none;
   }
 }
+
+/* ============================================================
+   Monitor console — วางต่อท้าย globals.css (ไม่ต้องลบอะไร)
+   หลักคิด: ไม่เขียนสี/ปุ่ม/ชิปซ้ำ — ประกาศ token ใหม่ในสโคป .mon ให้เป็นโทนมืด (เทคนิคเดียวกับ .namecard-face)
+   คลาสเดิม (.btn .ad-chip .ad-row, text-text/70, bg-surface, ring-text/15, scrollbar กลาง) จึงเปลี่ยนเป็นหน้าตา terminal เอง
+   ที่เพิ่มมีเฉพาะสิ่งที่ยังไม่มี: หน้าต่าง, แท็ก, บรรทัด log, ไทล์ตัวเลข, มิเตอร์, สีกราฟ
+   ============================================================ */
+
+.mon {
+  color-scheme: dark;
+  --bg: 10 14 20;
+  --surface: 20 26 36;
+  --text: 201 209 217;
+  --primary: 243 210 175;
+  --primary-fg: 15 20 31;
+  --primary-hover: 253 240 224;
+  --primary-active: 232 191 146;
+  --primary-glow: 243 210 175;
+  --accent-text: 243 210 175;
+  --c-accent: 227 168 105;
+  --c-teal: 112 200 190;
+  --c-indigo: 118 160 238;
+  --c-wine: 246 125 126;
+  --c-olive: 178 206 104;
+  --c-plum: 214 140 232;
+  --success: var(--c-teal);
+  --danger: 248 113 113;
+  --danger-hover: 252 165 165;
+  --danger-active: 239 68 68;
+  --danger-fg: 42 10 10;
+  --danger-text: 252 165 165;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  position: relative;
+  isolation: isolate;
+  padding: .75rem;
+  border-radius: 1.5rem;
+  color: rgb(var(--text));
+  background:
+    radial-gradient(60% 40% at 8% 0%, rgb(var(--c-indigo) / .12), transparent 70%),
+    radial-gradient(50% 40% at 96% 0%, rgb(var(--c-teal) / .08), transparent 70%),
+    rgb(var(--bg));
+  box-shadow: 0 0 0 1px rgb(var(--text) / .1), 0 40px 70px -50px rgb(var(--c-indigo) / .6);
+}
+
+@media (min-width: 640px) {
+  .mon {
+    padding: 1.1rem;
+  }
+}
+
+/* ---- หน้าต่าง ---- */
+.mon-win {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: rgb(var(--surface) / .72);
+  box-shadow: inset 0 0 0 1px rgb(var(--text) / .12), inset 0 1px 0 rgb(255 255 255 / .06);
+}
+
+.mon-win::before {
+  content: '';
+  position: absolute;
+  inset: 0 12% auto 12%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(var(--c-teal) / .7), rgb(var(--c-indigo) / .7), transparent);
+}
+
+.mon-bar {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 2.5rem;
+  padding: .4rem .9rem;
+  border-bottom: 1px solid rgb(var(--text) / .08);
+}
+
+.mon-dots {
+  display: inline-flex;
+  gap: .35rem;
+}
+
+.mon-dots i {
+  width: .6rem;
+  height: .6rem;
+  border-radius: 9999px;
+  background: rgb(var(--c-wine) / .85);
+}
+
+.mon-dots i:nth-child(2) {
+  background: rgb(var(--c-accent) / .85);
+}
+
+.mon-dots i:nth-child(3) {
+  background: rgb(var(--c-teal) / .85);
+}
+
+.mon-title {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .75rem;
+  font-weight: 500;
+  color: rgb(var(--text) / .65);
+}
+
+.mon-right {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-left: auto;
+}
+
+/* ---- แท็ก level / ชนิด (ใช้ --t ตาม data-tone) ---- */
+.mon-tag {
+  --t: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .05rem .4rem;
+  border-radius: .35rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.1rem;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  color: rgb(var(--t));
+  background: rgb(var(--t) / .14);
+  box-shadow: inset 0 0 0 1px rgb(var(--t) / .32);
+}
+
+.mon-tag[data-tone='ok'] {
+  --t: var(--c-teal);
+}
+
+.mon-tag[data-tone='info'] {
+  --t: var(--c-indigo);
+}
+
+.mon-tag[data-tone='warn'] {
+  --t: var(--c-accent);
+}
+
+.mon-tag[data-tone='err'] {
+  --t: var(--c-wine);
+}
+
+.mon-tag[data-tone='mag'] {
+  --t: var(--c-plum);
+}
+
+.mon-tag[data-tone='mute'] {
+  --t: var(--text);
+  color: rgb(var(--text) / .75);
+  background: rgb(var(--text) / .07);
+  box-shadow: inset 0 0 0 1px rgb(var(--text) / .16);
+}
+
+/* ---- จุด LIVE ---- */
+.mon-live {
+  position: relative;
+  width: .5rem;
+  height: .5rem;
+  border-radius: 9999px;
+  background: rgb(var(--text) / .4);
+}
+
+.mon-live[data-on] {
+  background: rgb(var(--c-teal));
+  box-shadow: 0 0 10px rgb(var(--c-teal) / .8);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mon-live[data-on]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: rgb(var(--c-teal));
+    animation: mon-ping 1.8s cubic-bezier(0, 0, .2, 1) infinite;
+  }
+}
+
+@keyframes mon-ping {
+
+  70%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+/* ---- ช่องพิมพ์แบบ prompt ---- */
+.mon-prompt {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .15rem .9rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .8125rem;
+  border-bottom: 1px solid rgb(var(--text) / .08);
+}
+
+.mon-prompt>span {
+  color: rgb(var(--c-teal));
+}
+
+.mon-prompt input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.5rem;
+  background: transparent;
+  color: inherit;
+  outline: none;
+}
+
+.mon-prompt input::placeholder {
+  color: rgb(var(--text) / .4);
+}
+
+.mon-prompt:focus-within {
+  box-shadow: inset 0 -1px 0 rgb(var(--c-teal) / .7);
+}
+
+/* ---- บรรทัด log ---- */
+.mon-body {
+  max-height: 62vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.mon-ln {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .15rem .6rem;
+  width: 100%;
+  padding: .35rem .9rem .35rem 1.1rem;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color .15s ease;
+}
+
+.mon-ln[data-new]::before {
+  content: '';
+  position: absolute;
+  inset: .3rem auto .3rem .45rem;
+  width: 2px;
+  border-radius: 2px;
+  background: rgb(var(--c-wine));
+}
+
+.mon-ln:focus-visible {
+  border-radius: 6px;
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .mon-ln:hover {
+    background: rgb(var(--text) / .06);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mon-ln[data-fresh] {
+    animation: mon-in .5s var(--ease) both;
+  }
+}
+
+@keyframes mon-in {
+  from {
+    opacity: 0;
+    background: rgb(var(--c-teal) / .22);
+    transform: translateY(6px);
+  }
+}
+
+.mon-ts {
+  color: rgb(var(--text) / .5);
+  font-variant-numeric: tabular-nums;
+}
+
+.mon-url {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgb(var(--c-indigo));
+}
+
+.mon-msg {
+  min-width: 0;
+  flex: 1 1 14rem;
+  overflow-wrap: anywhere;
+  color: rgb(var(--text));
+}
+
+.mon-msg b {
+  color: rgb(var(--c-wine));
+  font-weight: 600;
+}
+
+.mon-x {
+  color: rgb(var(--c-accent));
+  font-variant-numeric: tabular-nums;
+}
+
+.mon-fp {
+  color: rgb(var(--text) / .4);
+}
+
+.mon-pill {
+  position: sticky;
+  bottom: .5rem;
+  margin: 0 auto;
+  display: block;
+  width: fit-content;
+}
+
+/* ---- ไทล์ตัวเลข ---- */
+.mon-tile {
+  --t: var(--text);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: .25rem;
+  min-width: 0;
+  padding: .8rem .95rem;
+  border-radius: .9rem;
+  background: rgb(var(--surface) / .72);
+  box-shadow: inset 0 0 0 1px rgb(var(--text) / .12), inset 0 1px 0 rgb(255 255 255 / .05);
+}
+
+.mon-tile[data-tone='ok'] {
+  --t: var(--c-teal);
+}
+
+.mon-tile[data-tone='info'] {
+  --t: var(--c-indigo);
+}
+
+.mon-tile[data-tone='warn'] {
+  --t: var(--c-accent);
+}
+
+.mon-tile[data-tone='err'] {
+  --t: var(--c-wine);
+}
+
+.mon-tile b {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--t));
+}
+
+.mon-tile[data-tone='mute'] b {
+  color: rgb(var(--text));
+}
+
+.mon-tile span {
+  font-size: .75rem;
+  color: rgb(var(--text) / .65);
+}
+
+.mon-tile[data-zero] b {
+  opacity: .45;
+}
+
+/* ---- มิเตอร์ latency ---- */
+.mon-meter {
+  --t: var(--c-teal);
+  display: block;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgb(var(--text) / .1);
+}
+
+.mon-meter::after {
+  content: '';
+  display: block;
+  width: var(--w, 0%);
+  height: 100%;
+  border-radius: inherit;
+  background: rgb(var(--t));
+  transition: width .5s var(--ease);
+}
+
+.mon-meter[data-tone='warn'] {
+  --t: var(--c-accent);
+}
+
+.mon-meter[data-tone='err'] {
+  --t: var(--c-wine);
+}
+
+.mon-meter[data-tone='info'] {
+  --t: var(--c-indigo);
+}
+
+/* ---- กราฟ ---- */
+.mon-s2 {
+  fill: rgb(var(--c-teal));
+}
+
+.mon-s3 {
+  fill: rgb(var(--c-indigo));
+}
+
+.mon-s4 {
+  fill: rgb(var(--c-accent));
+}
+
+.mon-s5 {
+  fill: rgb(var(--c-wine));
+}
+
+.mon-grid {
+  stroke: rgb(var(--text) / .1);
+  stroke-dasharray: 3 5;
+}
+
+.mon-axis {
+  fill: rgb(var(--text) / .55);
+  font: 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* ---- ตาราง route ---- */
+.mon-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+.mon-table th {
+  padding: .5rem .6rem;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+  color: rgb(var(--text) / .6);
+  border-bottom: 1px solid rgb(var(--text) / .1);
+}
+
+.mon-table th:first-child,
+.mon-table td:first-child {
+  text-align: left;
+}
+
+.mon-table td {
+  padding: .5rem .6rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid rgb(var(--text) / .06);
+}
+
+.mon-table tbody tr:hover {
+  background: rgb(var(--text) / .04);
+}
+
+.mon-sort {
+  display: inline-flex;
+  gap: .25rem;
+  min-height: 2rem;
+  align-items: center;
+  color: inherit;
+}
+
+.mon-sort[aria-pressed='true'] {
+  color: rgb(var(--c-teal));
+}
+
+.mon-sort:focus-visible {
+  border-radius: 6px;
+}
+
+.mon-route {
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.mon-comment {
+  color: rgb(var(--text) / .45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .mon-ln,
+  .mon-meter::after {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* ============================================================
+   Feature status (admin) v3 — แทนบล็อก "Feature status (admin) v2" เดิมทั้งก้อน
+   หลักคิด: live เงียบ · soon / off มีพื้นสีชัด + แถบซ้าย กวาดตาเจอทันที
+   ใช้ token เดิม + --row-soon / --row-off (สีพื้นแถว แยกตามธีม)
+   ============================================================ */
+
+.fs-page {
+  --row-soon: 255 226 173;
+  --row-off: 255 205 201;
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .fs-page {
+    --row-soon: 78 55 20;
+    --row-off: 94 32 44;
+  }
+}
+
+:root[data-theme='dark'] .fs-page {
+  --row-soon: 78 55 20;
+  --row-off: 94 32 44;
+}
+
+.fs-head h1 {
+  font-family: var(--font-serif, Georgia, 'Noto Serif Thai', serif);
+  font-size: 1.875rem;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.fs-head p {
+  margin-top: .375rem;
+  max-width: 40rem;
+  font-size: .9375rem;
+  line-height: 1.6;
+  color: rgb(var(--text) / .7);
+}
+
+[data-tone='live'] {
+  --tone: var(--success);
+}
+
+[data-tone='soon'] {
+  --tone: var(--c-accent);
+}
+
+[data-tone='off'] {
+  --tone: var(--danger-text);
+}
+
+/* ---- แถบเครื่องมือ: ตัวกรอง + ค้นหา ---- */
+.fs-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+  margin-top: 1.5rem;
+}
+
+.fs-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+}
+
+.fs-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 2.25rem;
+  padding: 0 .75rem;
+  border-radius: 9999px;
+  font-size: .8125rem;
+  color: rgb(var(--text) / .7);
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+.fs-tab i {
+  width: .4375rem;
+  height: .4375rem;
+  border-radius: 9999px;
+  background: rgb(var(--tone));
+}
+
+.fs-tab b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--text) / .5);
+}
+
+.fs-tab[aria-pressed='true'] {
+  background: rgb(var(--text) / .1);
+  color: rgb(var(--text));
+  font-weight: 600;
+}
+
+.fs-tab[aria-pressed='true'] b {
+  color: rgb(var(--text) / .75);
+}
+
+.fs-search {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  width: 100%;
+  max-width: 15rem;
+  min-height: 2.25rem;
+  padding: 0 .75rem;
+  border-radius: 9999px;
+  color: rgb(var(--text) / .55);
+  box-shadow: inset 0 0 0 1px rgb(var(--text) / .14);
+  transition: box-shadow .15s ease;
+}
+
+.fs-search:focus-within {
+  box-shadow: inset 0 0 0 2px rgb(var(--accent-text));
+}
+
+.fs-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  font-size: .8125rem;
+  color: rgb(var(--text));
+}
+
+.fs-search input:focus-visible {
+  outline: none;
+}
+
+.fs-search input::placeholder {
+  color: rgb(var(--text) / .5);
+}
+
+.fs-empty {
+  margin-top: 3rem;
+  text-align: center;
+  font-size: .9375rem;
+  color: rgb(var(--text) / .6);
+}
+
+/* ---- กลุ่ม + ตารางเดียวต่อกลุ่ม ---- */
+.fs-group {
+  margin-top: 1.75rem;
+}
+
+.fs-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 .25rem .5rem;
+}
+
+.fs-group-head h2 {
+  font-family: var(--font-serif, Georgia, 'Noto Serif Thai', serif);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.fs-group-head span {
+  font-size: .75rem;
+  color: rgb(var(--text) / .6);
+}
+
+.fs-panel {
+  border-radius: 1rem;
+  background: rgb(var(--surface) / .55);
+  box-shadow: inset 0 0 0 1px rgb(var(--text) / .1);
+  overflow: hidden;
+}
+
+.fs-row {
+  position: relative;
+  transition: background-color .15s ease;
+}
+
+.fs-row+.fs-row {
+  box-shadow: inset 0 1px 0 rgb(var(--text) / .08);
+}
+
+/* ---- พื้นแถวตามสถานะ: soon / off ---- */
+.fs-row[data-tone='soon'] {
+  --row: var(--row-soon);
+}
+
+.fs-row[data-tone='off'] {
+  --row: var(--row-off);
+}
+
+.fs-row[data-tone='soon'],
+.fs-row[data-tone='off'] {
+  background: rgb(var(--row));
+  box-shadow:
+    inset 5px 0 0 rgb(var(--tone)),
+    inset 0 -1px 0 rgb(var(--text) / .14);
+}
+
+.fs-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: .625rem;
+  align-items: center;
+  padding: .75rem 1rem;
+}
+
+.fs-name {
+  font-size: .9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.fs-key {
+  margin-top: .0625rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .71875rem;
+  color: rgb(var(--text) / .6);
+  overflow-wrap: anywhere;
+}
+
+.fs-row:not([data-tone='live']) .fs-key {
+  color: rgb(var(--text) / .8);
+}
+
+/* ---- segmented: ตัวที่เลือกเป็นแผ่นสีทึบ + จุด ---- */
+.fs-seg {
+  display: inline-flex;
+  width: fit-content;
+  padding: 2px;
+  border-radius: 9999px;
+  background: rgb(var(--text) / .07);
+}
+
+.fs-seg label {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+
+.fs-seg input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fs-seg span {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  min-height: 2rem;
+  padding: 0 .75rem;
+  border-radius: 9999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .78125rem;
+  color: rgb(var(--text) / .65);
+  transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+
+.fs-seg span i {
+  width: .4375rem;
+  height: .4375rem;
+  border-radius: 9999px;
+  background: rgb(var(--text) / .28);
+  transition: background-color .15s ease;
+}
+
+.fs-seg input:checked+span {
+  background: rgb(var(--tone));
+  color: rgb(var(--bg));
+  font-weight: 700;
+}
+
+.fs-seg input:checked+span i {
+  background: rgb(var(--bg));
+}
+
+.fs-seg input:focus-visible+span {
+  outline: 2px solid rgb(var(--accent-text));
+  outline-offset: 2px;
+}
+
+/* ---- หมายเหตุ: ซ่อนไว้จนกว่าจะต้องใช้ ---- */
+.fs-addnote {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  min-height: 2rem;
+  padding: 0 .5rem;
+  margin-left: -.5rem;
+  border-radius: .5rem;
+  font-size: .78125rem;
+  color: rgb(var(--text) / .5);
+  transition: color .15s ease, background-color .15s ease;
+}
+
+.fs-row:not([data-tone='live']) .fs-addnote {
+  color: rgb(var(--text) / .75);
+}
+
+.fs-input {
+  width: 100%;
+  min-height: 2.25rem;
+  padding: .375rem .625rem;
+  border-radius: .625rem;
+  font-size: .8125rem;
+  color: inherit;
+  background: rgb(var(--text) / .06);
+  box-shadow: inset 0 0 0 1px rgb(var(--text) / .12);
+  transition: box-shadow .15s ease, background-color .15s ease;
+}
+
+.fs-input::placeholder {
+  color: rgb(var(--text) / .5);
+}
+
+.fs-input:focus-visible {
+  outline: none;
+  background: rgb(var(--text) / .08);
+  box-shadow: inset 0 0 0 2px rgb(var(--accent-text));
+}
+
+.fs-until {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem .75rem;
+  font-size: .78125rem;
+  color: rgb(var(--text) / .75);
+  animation: fs-in .18s ease both;
+}
+
+.fs-until .fs-input {
+  width: auto;
+  flex: 0 1 13rem;
+}
+
+@keyframes fs-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---- บันทึก: กว้างคงที่ ปุ่มโผล่เฉพาะตอนแก้ ---- */
+.fs-save {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .625rem;
+  min-height: 2.25rem;
+}
+
+.fs-msg {
+  font-size: .75rem;
+}
+
+.fs-msg>span {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+}
+
+.fs-msg-muted {
+  color: rgb(var(--text) / .65);
+}
+
+.fs-msg-ok {
+  color: rgb(var(--success));
+  font-weight: 600;
+}
+
+.fs-msg-err {
+  color: rgb(var(--danger-text));
+  font-weight: 600;
+}
+
+.fs-save-btn {
+  animation: fs-in .15s ease both;
+}
+
+/* ---- เดสก์ท็อป: คอลัมน์เรียงเป็นตาราง ---- */
+@media (min-width: 56rem) {
+  .fs-form {
+    grid-template-columns: minmax(11rem, 1fr) auto minmax(9rem, 13rem) 7.5rem;
+    column-gap: 1rem;
+  }
+
+  .fs-until {
+    grid-column: 2 / 4;
+  }
+}
+
+@media (max-width: 40rem) {
+  .fs-seg span {
+    min-height: 2.5rem;
+  }
+
+  .fs-addnote {
+    min-height: 2.5rem;
+  }
+
+  .fs-save {
+    justify-content: space-between;
+    min-height: 2.5rem;
+  }
+
+  .fs-search {
+    max-width: none;
+  }
+}
+
+@media (hover: hover) {
+  .fs-row:hover {
+    background: rgb(var(--text) / .035);
+  }
+
+  .fs-row[data-tone='soon']:hover,
+  .fs-row[data-tone='off']:hover {
+    background: color-mix(in srgb, rgb(var(--row)) 92%, rgb(var(--text)));
+  }
+
+  .fs-tab:not([aria-pressed='true']):hover {
+    background: rgb(var(--text) / .06);
+    color: rgb(var(--text));
+  }
+
+  .fs-addnote:hover {
+    color: rgb(var(--text));
+    background: rgb(var(--text) / .06);
+  }
+
+  .fs-seg input:not(:checked)+span:hover {
+    color: rgb(var(--text));
+    background: rgb(var(--text) / .07);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .fs-until,
+  .fs-save-btn {
+    animation: none;
+  }
+
+  .fs-row,
+  .fs-tab,
+  .fs-seg span,
+  .fs-seg span i,
+  .fs-input,
+  .fs-addnote,
+  .fs-search {
+    transition: none;
+  }
+}

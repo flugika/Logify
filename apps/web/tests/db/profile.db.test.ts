@@ -1,4 +1,4 @@
-// apps/web/tests/db/profile.db.test.ts   P1  DB-PROF-01..05  (not yet run against a real DB)
+// apps/web/tests/db/profile.db.test.ts   P1  DB-PROF-01..05
 // 20261021000008_profile_image.sql (cover_path + profile-images bucket), tagline limit, soft-deleted users (F-NEW-17/18/19).
 // Avatar/cover URL validation (own folder, other host, "..") already lives in integrity.db.test.ts DB-INT-11/12, bucket listing in DB-INT-17.
 // Plain failing tests = unknown whether the DB is wrong; if red, that IS the finding (docs/test-findings.md).

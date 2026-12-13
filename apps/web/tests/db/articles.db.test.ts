@@ -1,10 +1,10 @@
-// apps/web/tests/db/articles.db.test.ts   P0/P1  (not yet run against a real DB)
+// apps/web/tests/db/articles.db.test.ts   P0/P1
 // 20261111000000_articles_guard_publish_checks.sql (articles_guard) + 20261113000001_purge_deleted_articles.sql (purgeable_articles / hard_delete_articles).
 // Plain failing tests = unknown whether the DB is wrong; if red, that IS the finding (docs/test-findings.md).
 import { describe, it, expect } from 'vitest'
 import { DB_URL, fnPrivs, useDb, code, type Row } from './_helpers'
 
- 
+
 describe.skipIf(!DB_URL)('DB articles: publish guard + purge (DB-ART)', () => {
     const d = useDb()
     const { q, as, inTx, mkUser, mkArticle, attempt } = d
@@ -26,7 +26,7 @@ describe.skipIf(!DB_URL)('DB articles: publish guard + purge (DB-ART)', () => {
             expect(ok.status).toBe('published'); expect(ok.published_at).toBeTruthy()
         }))
         // F-B8-04 (confirmed on first run): the UPDATE path rejects empty text (DB-ART-02) but an INSERT as published with empty text is accepted.
-        it.fails('DB-ART-01b an author cannot INSERT a published article with empty text (empty_content), same as on UPDATE', () => inTx(async () => {
+        it('DB-ART-01b an author cannot INSERT a published article with empty text (empty_content), same as on UPDATE', () => inTx(async () => {
             const a = await mkUser('a')
             for (const t of ['', '   \n ']) await expect(attempt(() => as(a, () => ins(a, { text: t })))).rejects.toThrow(/empty_content/)
         }))
@@ -123,7 +123,20 @@ describe.skipIf(!DB_URL)('DB articles: publish guard + purge (DB-ART)', () => {
             expect(res[onlyDeletedTwin1]).toEqual([`${a}/twin.webp`]); expect(res[onlyDeletedTwin2]).toEqual([`${a}/twin.webp`])
             expect(res[foreign]).toEqual([`${b}/b.webp`])
         }))
-        it.todo('DB-ART-23 (needs the media-trigger shape of inline images) figure.attrs.src inside content is collected like the cover')
+        it('DB-ART-23 inline figure src (nested too) is collected; one a LIVE article still uses is kept', (ctx) => inTx(async () => {
+            const base = await d.baseFromFn('articles_validate_media', 'article-covers')
+            if (!base || !base.includes('/storage/v1/object/public/article-covers/')) ctx.skip()
+            const a = await mkUser('a')
+            const fig = (f: string) => ({ type: 'figure', attrs: { src: `${base}${a}/inline/${f}` } })
+            const setContent = (id: string, content: unknown[]) =>
+                q('update public.articles set content = $2::jsonb where id = $1', [id, JSON.stringify({ type: 'doc', content })])
+            const [gone, live] = [await mkArticle(a), await mkArticle(a)]
+            await setContent(gone, [fig('solo.png'), { type: 'blockquote', content: [fig('nested.webp')] }, fig('shared.jpg')])
+            await setContent(live, [fig('shared.jpg')])
+            await deletedAt(gone, `'1970-01-02'`)
+            const paths = (await purgeable(30, 10000)).find((r) => r.article_id === gone)?.paths ?? []
+            expect([...paths].sort()).toEqual([`${a}/inline/nested.webp`, `${a}/inline/solo.png`])
+        }))
         it('DB-ART-24 hard_delete_articles removes only SOFT-DELETED ids (a live id is ignored), returns the row count, and clears likes / saves of the removed ones', () => inTx(async () => {
             const [a, l] = [await mkUser('a'), await mkUser('l')]
             const [gone, live] = [await mkArticle(a), await mkArticle(a)]
@@ -140,6 +153,14 @@ describe.skipIf(!DB_URL)('DB articles: publish guard + purge (DB-ART)', () => {
         it('DB-ART-25 hard_delete_articles: empty or unknown ids -> 0', () => inTx(async () => {
             expect(await hardDelete([])).toBe(0)
             expect(await hardDelete(['00000000-0000-4000-8000-000000000000'])).toBe(0)
+        }))
+        it('DB-ART-26 purge_old_data leaves a 45-day article for the storage cron; removes it only after 60 days', () => inTx(async () => {
+            const a = await mkUser('a')
+            const [waiting, stale] = [await mkArticle(a), await mkArticle(a)]
+            await deletedAt(waiting, `now() - interval '45 days'`); await deletedAt(stale, `now() - interval '61 days'`)
+            await q('select public.purge_old_data()')
+            expect((await q('select 1 from public.articles where id = $1', [waiting])).rowCount).toBe(1)
+            expect((await q('select 1 from public.articles where id = $1', [stale])).rowCount).toBe(0)
         }))
     })
 })

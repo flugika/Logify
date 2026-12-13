@@ -6,6 +6,7 @@ import type { MusicClip, MusicTrack, MySug, PubTrack, Sug, Track } from '../type
 
 const PUBLIC_LIMIT = 200
 const MY_SUGGESTION_LIMIT = 100
+const TRACK_OPTIONS_LIMIT = 500
 
 export type ClipOption = { id: string; label: string }
 
@@ -60,6 +61,7 @@ export async function getClip(id: string | null): Promise<{ clip: MusicClip; tra
         .from('music_clips')
         .select('id, track_id, start_ms, end_ms, label, track:music_tracks(id, provider_track_id, title, artist, duration_sec, availability, embeddable)')
         .eq('id', id)
+        .eq('status', 'active') // clip ที่ปิดแล้วไม่ต้องคืน
         .maybeSingle<Row>()
     if (error) throw error
     if (!data?.track) return null
@@ -83,7 +85,9 @@ export async function getTrackOptions(): Promise<TrackOption[]> {
     const { data, error } = await sb
         .from('music_tracks')
         .select('id, provider_track_id, duration_sec, title, artist, embeddable, clips:music_clips(id, label, start_ms, end_ms, is_default, status)')
+        .eq('availability', 'available')
         .order('title')
+        .limit(TRACK_OPTIONS_LIMIT)
         .returns<Row[]>()
     if (error) throw error
     return data

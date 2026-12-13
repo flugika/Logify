@@ -24,16 +24,21 @@ function authorized(req: Request) {
 
 async function run(req: Request) {
   if (!authorized(req)) return new NextResponse('forbidden', { status: 403 })
-  const secret = process.env.CRON_SECRET
-  if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) return new NextResponse('forbidden', { status: 403 })
 
   const sb = serviceClient()
   const [claimed, staff] = await Promise.all([
     sb.rpc('notif_push_claim', { p_limit: 200 }),
     sb.rpc('staff_push_collect'),
   ])
+  // claim ล้ม = ยังไม่ได้อะไรมาส่ง: ตอบ 5xx ให้ cron/monitor เห็น (ไม่ใช่ { sent: 0 } เงียบๆ)
+  if (claimed.error) {
+    console.error('[dispatch-push] claim failed', claimed.error.message)
+    return NextResponse.json({ error: 'claim failed' }, { status: 500 })
+  }
+  // staff ล้ม = ข้ามเฉพาะแจ้งเตือนทีมงานรอบนี้ ของผู้ใช้ยังส่งต่อ
+  if (staff.error) console.error('[dispatch-push] staff collect failed', staff.error.message)
   const rows = ((claimed.data ?? []) as Claimed[])
-  const hits = ((staff.data ?? []) as StaffHit[])
+  const hits = ((staff.error ? [] : staff.data ?? []) as StaffHit[])
   const jobs: Job[] = []
 
   for (const r of rows) {
@@ -66,6 +71,16 @@ async function run(req: Request) {
     sb.from('notification_prefs').select('user_id,type').eq('push', false).in('user_id', ids),
     sb.from('user_settings').select('user_id,locale').in('user_id', ids),
   ])
+  // อ่านค่าตั้งผู้ใช้ไม่ได้ = ไม่ส่ง (ส่งทั้งที่ผู้ใช้ปิดไว้แย่กว่าส่งพลาด); locale พลาดแค่ใช้ภาษาไทย
+  if (prefs.error || subs.error) {
+    console.error(
+      '[dispatch-push] cannot read subscriptions/preferences; claimed rows will not be retried (at-most-once)',
+      prefs.error?.message ?? subs.error?.message,
+      `lost=${rows.length}`,
+    )
+    return NextResponse.json({ error: 'read failed', sent: 0 }, { status: 500 })
+  }
+  if (locs.error) console.error('[dispatch-push] cannot read locales', locs.error.message)
   const off = new Set((prefs.data ?? []).map((p) => `${p.user_id}:${p.type}`))
   const loc = new Map((locs.data ?? []).map((s) => [s.user_id as string, (s.locale === 'en' ? 'en' : 'th') as Locale]))
   const byUser = new Map<string, { endpoint: string; p256dh: string; auth: string }[]>()

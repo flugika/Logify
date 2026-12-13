@@ -2,7 +2,7 @@
   "name": "logify2",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
     "tree": "node scripts/tree.mjs",
@@ -20,9 +20,12 @@
     "security": "node scripts/security-audit.mjs",
     "security:db": "node scripts/security-audit.mjs --db",
     "security:tests": "node scripts/security-audit.mjs --tests --db-tests --skip-audit",
-    "security:full": "node scripts/security-audit.mjs --full --build",
+    "security:all": "node scripts/security-audit.mjs --all --build",
     "security:remote": "node --env-file=.env.audit scripts/security-audit.mjs --db --allow-remote --skip-audit",
-    "security:ci": "node scripts/security-audit.mjs --fail-on=high"
+    "security:ci": "node scripts/security-audit.mjs --fail-on=high",
+    "security:hashes": "node scripts/security-audit.mjs --db --print-hashes --skip-audit",
+    "known": "node scripts/known.mjs",
+    "all": "pnpm known && pnpm lint && pnpm typecheck && pnpm build && pnpm security:all"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
@@ -47,6 +50,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
+    "@playwright/test": "^1.66.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",

@@ -1,4 +1,4 @@
-// apps/web/tests/db/share.db.test.ts   P1  (not yet run against a real DB)
+// apps/web/tests/db/share.db.test.ts   P1
 // 20261116000002_share_rate_limit.sql (share_rate_hit) + 20261116000004_share_presets_gate.sql (save_share_preset gate).
 // Privileges of share_rate_hit were tightened later (DB-PRIV-04/20 = service_role only), so it is called as postgres here.
 // Plain failing tests = unknown whether the DB is wrong; if red, that IS the finding (docs/test-findings.md).
