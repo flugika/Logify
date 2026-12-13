@@ -8,14 +8,21 @@ import { isAllowedPushEndpoint, isValidPushKeys } from './push-endpoint'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const EMPTY: NotifPage = { items: [], unread: 0, hasMore: false }
 
+const clampLimit = (raw: unknown, def = 20, max = 50) => {
+  if (raw == null) return def
+  const n = Number(raw)
+  return Number.isFinite(n) ? Math.min(Math.max(Math.trunc(n), 1), max) : def
+}
+
 /** ใช้ทั้ง refresh, โหลดเพิ่ม และ realtime refetch */
 export async function fetchNotifications(o: { limit?: number; before?: string | null; unreadOnly?: boolean } = {}): Promise<NotifPage> {
   if (!(await getAuthUser())) return EMPTY
-  return listNotifications({ limit: Math.min(o.limit ?? 20, 50), before: o.before, unreadOnly: o.unreadOnly })
+  return listNotifications({ limit: clampLimit(o.limit), before: o.before, unreadOnly: o.unreadOnly })
 }
 
 export async function markNotificationsRead(ids: string[]): Promise<void> {
-  const clean = ids.filter((i) => UUID.test(i)).slice(0, 100)
+  if (!Array.isArray(ids)) return
+  const clean = ids.filter((i) => typeof i === 'string' && UUID.test(i)).slice(0, 100)
   if (!clean.length) return
   const sb = await createClient()
   await sb.rpc('notif_mark_read', { p_ids: clean })

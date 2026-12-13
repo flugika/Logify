@@ -39,7 +39,7 @@ describe('fetchNotifications', () => {
     })
     for (const bad of [0, -5, Number.NaN]) {
         // F-B6-03: only the upper bound is clamped
-        it.fails(`IT-NOTIF-A03 limit ${bad} is raised to at least 1`, async () => {
+        it(`IT-NOTIF-A03 limit ${bad} is raised to at least 1`, async () => {
             await fetchNotifications({ limit: bad })
             expect(h.list.mock.calls[0][0].limit).toBeGreaterThanOrEqual(1)
         })
@@ -56,7 +56,7 @@ describe('mark read', () => {
         await markNotificationsRead(['nope']); await markNotificationsRead([])
         expect(rpcNames()).toHaveLength(before)
     })
-    it.fails('IT-NOTIF-A05 a non-array argument from a forged client call does not throw', async () => {
+    it('IT-NOTIF-A05 a non-array argument from a forged client call does not throw', async () => {
         await expect(markNotificationsRead(null as never)).resolves.toBeUndefined()
     })
     it('IT-NOTIF-A06 markAll calls notif_mark_all_read without arguments', async () => {

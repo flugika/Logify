@@ -1,7 +1,6 @@
-// apps/web/tests/db/integrity.db.test.ts   P0/P1  (not yet run against a real DB)
+// apps/web/tests/db/integrity.db.test.ts   P0/P1
 // Covers: sec_p1_integrity (media triggers, links/avatar, signup trigger, storage select policies),
 //         entitlements_enforcement (series guard, submit_music_suggestion).
-// it.fails = DB behaves differently from the rule stated in the test title (see docs/test-findings-batch4.md).
 // Positive media tests read the storage base URL out of the trigger source; they skip when a later migration moved it.
 import { describe, it, expect } from 'vitest'
 import { DB_URL, useDb, code } from './_helpers'
@@ -46,14 +45,13 @@ describe.skipIf(!DB_URL)('DB integrity: media / links / signup / storage (DB-INT
             for (const bad of [`${base}${o}/inline/p.png`, `${base}${a}/inline/../x.png`, `${base}${a}/inline/p.svg`, 'https://evil.example/p.png'])
                 await expect(setContent(a, art, bad), bad).rejects.toThrow(/invalid_media: image/)
         }))
-        it.todo('DB-INT-04 (spec needed) only nodes of type "figure" are validated: does the renderer ever draw attrs.src from another node type?')
     })
 
     describe('articles hook range (articles_validate_media)', () => {
         const setHook = (uid: string, art: string, s: number | null, e: number | null) =>
             as(uid, () => q('update public.articles set hook_start_ms = $2, hook_end_ms = $3 where id = $1', [art, s, e]))
         it.each([
-            [0, 3000, true], [0, 2999, false], [0, 120000, true], [0, 120001, false],
+            [0, 5000, true], [0, 4999, false], [0, 60000, true], [0, 60001, false],
             [1000, null, false], [null, 5000, false], [-1, 3000, false], [null, null, true],
         ])('DB-INT-05 hook %j..%j accepted=%s', async (s, e, ok) => inTx(async () => {
             const a = await mkUser('a'); const art = await mkArticle(a)
@@ -61,7 +59,7 @@ describe.skipIf(!DB_URL)('DB integrity: media / links / signup / storage (DB-INT
             else await expect(setHook(a, art, s as number | null, e as number | null)).rejects.toThrow(/invalid_media: hook/)
         }))
         // hook-limits.ts / submit_music_suggestion say 5-60 s; the article trigger allows 3-120 s and the app never checks (F-NEW-25)
-        it.fails('DB-INT-06 a 100 s hook is rejected (spec: 5-60 s like hook-limits.ts)', async () => inTx(async () => {
+        it('DB-INT-06 a 100 s hook is rejected (spec: 5-60 s like hook-limits.ts)', async () => inTx(async () => {
             const a = await mkUser('a'); const art = await mkArticle(a)
             await expect(as(a, () => q('update public.articles set hook_start_ms = 0, hook_end_ms = 100000 where id = $1', [art]))).rejects.toThrow()
         }))
@@ -85,7 +83,20 @@ describe.skipIf(!DB_URL)('DB integrity: media / links / signup / storage (DB-INT
             const a = await mkUser('a')
             await expect(setLinks(a, { url: 'https://a.com' })).rejects.toThrow()
         }))
-        it.todo('DB-INT-10 (spec needed) cap on number/size of links (10 000 items are accepted today)')
+        // DB-INT-10: at most 6 links (users_links_shape + users_validate_links), each at most 1000 characters as JSON
+        it('DB-INT-10 links: 6 items accepted, 7 rejected', () => inTx(async () => {
+            const a = await mkUser('a'); const mk = (n: number) => Array.from({ length: n }, (_, i) => ({ url: `https://example.com/${i}` }))
+            expect((await setLinks(a, mk(6))).rowCount).toBe(1)
+            await expect(setLinks(a, mk(7))).rejects.toThrow(/invalid_link/)
+        }))
+        it('DB-INT-10b a single link object over 1000 characters is rejected (oversized label)', () => inTx(async () => {
+            const a = await mkUser('a')
+            await expect(setLinks(a, [{ label: 'x'.repeat(1000), url: 'https://a.com' }])).rejects.toThrow(/invalid_link/)
+        }))
+        it('DB-INT-10c 10 000 items are rejected', () => inTx(async () => {
+            const a = await mkUser('a')
+            await expect(setLinks(a, Array.from({ length: 10_000 }, () => ({ url: 'https://a.com' })))).rejects.toThrow(/invalid_link/)
+        }))
 
         const setImg = (uid: string, col: 'avatar_path' | 'cover_path', v: string) =>
             as(uid, () => q(`update public.users set ${col} = $2 where id = $1`, [uid, v]))
@@ -99,7 +110,7 @@ describe.skipIf(!DB_URL)('DB integrity: media / links / signup / storage (DB-INT
             }))
             // F-B4-05 (= F-NEW-17/19 at DB level): trigger checks only the prefix, no filename rule like the articles trigger has.
             // If DB-INT-11 is skipped (base url not parsable) this test is meaningless: it would "pass" on the harness error.
-            it.fails(`DB-INT-12 ${col}: ".." traversal inside the own folder is rejected`, () => inTx(async () => {
+            it(`DB-INT-12 ${col}: ".." traversal inside the own folder is rejected`, () => inTx(async () => {
                 const pre = await d.baseFromFn('users_validate_links', 'profile-images')
                 if (!pre) throw new Error('base url not found in users_validate_links')
                 const [a, o] = [await mkUser('a'), await mkUser('o')]
@@ -143,6 +154,23 @@ describe.skipIf(!DB_URL)('DB integrity: media / links / signup / storage (DB-INT
             }))
         }
     })
+
+    describe('taxonomy slug format (categories_slug_fmt / moods_slug_fmt)', () => {
+        // must match SLUG_RE in features/articles/lib/actions.ts
+        const bad = ['Bad_Slug', 'has space', 'x'.repeat(65), '', TH_PATH]
+
+        // ids are not auto-generated: pick one above the current max so seed rows never collide
+        const ins = (table: 'categories' | 'moods', slug: string) =>
+            table === 'categories'
+                ? q(`insert into public.categories (slug, name_th, name_en) values ($1, 'x', 'x')`, [slug])
+                : q(`insert into public.moods (slug, name_th, name_en, valence, arousal) values ($1, 'x', 'x', 0, 0)`, [slug])
+
+        for (const table of ['categories', 'moods'] as const) {
+            it.each(bad)(`DB-INT-18 ${table}: slug %j is rejected (23514)`, (slug) => inTx(async () => {
+                await expect(ins(table, slug)).rejects.toMatchObject({ code: '23514', constraint: `${table}_slug_fmt` })
+            }))
+        }
+    })
 })
 
 describe.skipIf(!DB_URL)('DB entitlement enforcement (DB-ENT-2x)', () => {
@@ -151,14 +179,29 @@ describe.skipIf(!DB_URL)('DB entitlement enforcement (DB-ENT-2x)', () => {
 
     describe('articles.series_id guard (articles_entitlement_guard)', () => {
         const attach = (uid: string, art: string) => as(uid, () => q('update public.articles set series_id = gen_random_uuid() where id = $1', [art]))
+        // 20261202000000_feature_status seeds article.series as coming_soon ("no UI yet"). _entitlement() then returns nothing for
+        // EVERYONE (paid or not), so the Plus path below only exists once the switch is live. Each test sets the state it needs (rolled back).
+        const setSwitch = (live: boolean) => live
+            ? q(`delete from public.feature_status where feature_key = 'article.series'`)
+            : q(`insert into public.feature_status (feature_key, status, reason) values ('article.series', 'coming_soon', 'dbt')
+                 on conflict (feature_key) do update set status = 'coming_soon', until = null`)
+
         it('DB-ENT-20 free user: feature_required:article.series (P0001, not 42501)', () => inTx(async () => {
+            await setSwitch(true)
             const a = await mkUser('a'); const art = await mkArticle(a)
             await expect(attach(a, art)).rejects.toMatchObject({ code: 'P0001', message: 'feature_required:article.series' })
         }))
-        it('DB-ENT-21 Plus user passes the guard (then fails on the FK to series, proving the guard let it through)', (ctx) => inTx(async () => {
+        it('DB-ENT-21 Plus user passes the guard once the switch is live (then fails on the FK to series, proving the guard let it through)', (ctx) => inTx(async () => {
             if (!(await d.planId('creator_plus'))) ctx.skip()
+            await setSwitch(true)
             const a = await mkUser('a'); await d.grantPlus(a); const art = await mkArticle(a)
             await expect(attach(a, art)).rejects.toMatchObject({ code: '23503' })   // red with feature_required = plan_features seed lacks article.series for creator_plus
+        }))
+        it('DB-ENT-21b while article.series is coming_soon even a Plus user is blocked (feature_status wins over the plan)', (ctx) => inTx(async () => {
+            if (!(await d.planId('creator_plus'))) ctx.skip()
+            await setSwitch(false)
+            const a = await mkUser('a'); await d.grantPlus(a); const art = await mkArticle(a)
+            await expect(attach(a, art)).rejects.toMatchObject({ code: 'P0001', message: 'feature_required:article.series' })
         }))
     })
 
@@ -221,7 +264,7 @@ describe.skipIf(!DB_URL)('DB entitlement enforcement (DB-ENT-2x)', () => {
             await expect(d.attempt(() => call(u, vid(), { moods: m }))).rejects.toMatchObject({ code: '42501', message: 'forbidden' })
         }))
         // F-B4-11: `null not between` is NULL, so the validation is skipped; the failure then surfaces as a generic NOT NULL error (or inserts)
-        it.fails('DB-ENT-28 null hook bounds are rejected as invalid_hook', withMoods(async (u, m) => {
+        it('DB-ENT-28 null hook bounds are rejected as invalid_hook', withMoods(async (u, m) => {
             await expect(as('service', () => call(u, vid(), { s: null, e: null, moods: m }))).rejects.toThrow(/invalid_hook/)
         }))
     })

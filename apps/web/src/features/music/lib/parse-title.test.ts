@@ -48,6 +48,14 @@ describe('parseTitle', () => {
     it('UT-TITLE-10 a title consisting only of noise does not throw', () => {
         expect(() => parseTitle('[Official Video]')).not.toThrow()
     })
-    it.todo('UT-TITLE-11 "feat." / "ft." handling: confirm the expected artist/song split with the product owner')
-    it.todo('UT-TITLE-12 legit "(Live at ...)" in the song name is currently stripped by the noise regex: decide expected behaviour')
+    it.each([
+        ['Artist - Song (feat. Guest)', 'Artist feat. Guest', 'Song'],
+        ['Artist - Song ft. Guest (Official MV)', 'Artist feat. Guest', 'Song'],
+        ['Artist feat. Guest - Song', 'Artist feat. Guest', 'Song'],
+    ])('UT-TITLE-11 %j keeps the featured artist with the artist', (raw, artist, song) => {
+        expect(parseTitle(raw)).toMatchObject({ artist, song })
+    })
+    it.each(['Song (Live at Wembley)', 'Song (Ghost)', 'Song (Alive)'])('UT-TITLE-12 keeps %j', (song) => {
+        expect(parseTitle(`Artist - ${song}`).song).toBe(song)
+    })
 })

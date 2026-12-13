@@ -96,9 +96,17 @@ describe('POST /api/article-view', () => {
         await post(ok, ua)
         expect(m.rpc).toHaveBeenCalledTimes(1)
     })
-    it.fails('IT-VIEW-12 (F-27) mobile UA containing "bot" in model name (CUBOT) should not be treated as a bot', async () => {
+    it('IT-VIEW-12 (F-27) mobile UA containing "bot" in model name (CUBOT) is counted', async () => {
         await post(ok, 'Mozilla/5.0 (Linux; Android 11; CUBOT_X30) AppleWebKit/537.36 Chrome/110 Mobile Safari/537.36')
         expect(m.rpc).toHaveBeenCalledTimes(1)
+    })
+    it.each([
+        'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
+        'Mozilla/5.0 (compatible; AhrefsBot/7.0)',
+        'Mozilla/5.0 (compatible; Googlebot/2.1)',
+    ])('IT-VIEW-12b real bot %s is still skipped after the CUBOT fix', async (ua) => {
+        expect((await post(ok, ua)).status).toBe(204)
+        expect(m.rpc).not.toHaveBeenCalled()
     })
 
     it('IT-VIEW-13 rpc returns error -> logs and still returns 204', async () => {
@@ -111,15 +119,35 @@ describe('POST /api/article-view', () => {
         const r = route as unknown as Record<string, unknown>
         for (const k of ['GET', 'PUT', 'PATCH', 'DELETE']) expect(r[k]).toBeUndefined()
     })
-    it.fails('IT-VIEW-15 (F-26) rpc throw/reject should return 204 instead of 500', async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => { })
+    it('IT-VIEW-15 (F-26) rpc throw/reject -> 204 and logs', async () => {
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => { })
         m.rpc.mockRejectedValue(new Error('network'))
         expect((await post(ok)).status).toBe(204)
+        expect(m.rpc).toHaveBeenCalledTimes(1)      // พิสูจน์ว่าไปถึง rpc จริง
+        expect(spy).toHaveBeenCalled()
     })
-    it.fails('IT-VIEW-16 (F-26) getCurrentUserId reject should return 204 instead of 500', async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => { })
+    it('IT-VIEW-16 (F-26) getCurrentUserId reject -> 204, no DB write', async () => {
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => { })
         m.uid.mockRejectedValue(new Error('auth down'))
         expect((await post(ok)).status).toBe(204)
+        expect(m.rpc).not.toHaveBeenCalled()
+        expect(spy).toHaveBeenCalled()
     })
-    it.todo('IT-VIEW-17 (P3) reads full body before checking length; should check content-length first (verify in Playwright/k6)')
+    it('IT-VIEW-17 oversized content-length is rejected without reading the body', async () => {
+        const req = new Request('http://t/api/article-view', {
+            method: 'POST', headers: { 'user-agent': UA, 'content-length': '1000000' }, body: '{}',
+        })
+        const read = vi.spyOn(req, 'text')
+        expect((await route.POST(req)).status).toBe(204)
+        expect(read).not.toHaveBeenCalled()
+    })
+    it.each([
+        ['actorKey', () => m.actor.mockRejectedValue(new Error('x'))],
+        ['rateHit', () => m.rate.mockRejectedValue(new Error('x'))],
+    ])('IT-VIEW-18 %s reject -> 204, no DB write', async (_n, arm) => {
+        vi.spyOn(console, 'error').mockImplementation(() => { })
+        arm()
+        expect((await post(ok)).status).toBe(204)
+        expect(m.rpc).not.toHaveBeenCalled()
+    })
 })

@@ -1,4 +1,4 @@
-// apps/web/tests/db/reading-profile.db.test.ts   P1  (not yet run against a real DB)
+// apps/web/tests/db/reading-profile.db.test.ts   P1
 // 20261119000000_reading_profile.sql: signal weights / decay / cap, exclusions, reset + opt-out, rate limit, refresh jobs,
 // my_reading_profile contract with reading/types.ts, feed_for_you ranking and exclusions.
 // Signals are written with likes / saves (created_at is explicit); article_views needs columns not available when this was written.
@@ -135,8 +135,8 @@ describe.skipIf(!DB_URL)('DB reading profile (DB-READ)', () => {
         it('DB-READ-22 anon cannot call them (no EXECUTE)', () => inTx(async () => {
             await expect(attempt(() => act(null, () => q('select public.set_reading_personalization(true)')))).rejects.toMatchObject({ code: '42501' })
         }))
-        // F-B7-02: p_on = null reaches `insert into user_settings (personalize)` which is NOT NULL -> raw 23502 instead of {ok:false}
-        it.fails('DB-READ-23 a null flag returns an error object like the other failures', () => inTx(async () => {
+        // F-B7-02 (fixed in 20261212000014): p_on = null reaches `insert into user_settings (personalize)` which is NOT NULL -> raw 23502 instead of {ok:false}
+        it('DB-READ-23 a null flag returns an error object like the other failures', () => inTx(async () => {
             const r = await mkUser('r')
             await expect(act(r, () => q('select public.set_reading_personalization(null)'))).resolves.toBeTruthy()
         }))
@@ -195,8 +195,8 @@ describe.skipIf(!DB_URL)('DB reading profile (DB-READ)', () => {
             expect(p1).toHaveLength(1); expect(p2).toHaveLength(1); expect(p2[0].article_id).not.toBe(p1[0].article_id)
             expect(all.length).toBeLessThanOrEqual(200); expect(new Set(all.map((x) => x.article_id)).size).toBe(all.length)
         }))
-        // F-B7-03: LIMIT negative is an error in Postgres; only p_offset is clamped with greatest(p_offset, 0)
-        it.fails('DB-READ-43 a negative limit returns nothing instead of raising', run(async (_c, cs) => {
+        // F-B7-03 (fixed in 20261212000014): LIMIT negative is an error in Postgres; only p_offset is clamped with greatest(p_offset, 0)
+        it('DB-READ-43 a negative limit returns nothing instead of raising', run(async (_c, cs) => {
             const { r } = await build(cs)
             await expect(feed(r, -1)).resolves.toEqual([])
         }))

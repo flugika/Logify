@@ -17,10 +17,11 @@ export function shifts(
   massRecent: number,
   { minDelta = 0.08, minRecentMass = 2, n = 3 }: { minDelta?: number; minRecentMass?: number; n?: number } = {},
 ) {
-  if (massRecent < minRecentMass) return { rising: [] as AffinityRow[], fading: [] as AffinityRow[] }
+  if (!(massRecent >= minRecentMass)) return { rising: [] as AffinityRow[], fading: [] as AffinityRow[] }
+  const EPS = 1e-9 // ความต่างพอดี 8 จุด (0.58 - 0.5) ต้องนับ: กัน float noise
   const d = (r: AffinityRow) => r.recent - r.long
   return {
-    rising: rows.filter((r) => d(r) >= minDelta).sort((a, b) => d(b) - d(a)).slice(0, n),
-    fading: rows.filter((r) => -d(r) >= minDelta).sort((a, b) => d(a) - d(b)).slice(0, n),
+    rising: rows.filter((r) => d(r) >= minDelta - EPS).sort((a, b) => d(b) - d(a)).slice(0, n),
+    fading: rows.filter((r) => -d(r) >= minDelta - EPS).sort((a, b) => d(a) - d(b)).slice(0, n),
   }
 }

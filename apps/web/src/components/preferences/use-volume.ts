@@ -6,13 +6,15 @@ const KEY = 'logify:volume'
 const EVT = 'logify:volume-change'
 
 export type VolumeState = { vol: number; muted: boolean }
-const DEFAULT: VolumeState = { vol: 80, muted: false }
+const DEFAULT: VolumeState = { vol: 50, muted: false }
 
 // snapshot ต้องคงที่ถ้าค่าไม่เปลี่ยน (ข้อกำหนดของ useSyncExternalStore)
 let cache: VolumeState = DEFAULT
 let raw: string | null = null
+let memOnly = false // setItem ล้มเหลว (private mode / quota) → ใช้ค่าในหน่วยความจำต่อ
 
 function read(): VolumeState {
+    if (memOnly) return cache
     try {
         const r = localStorage.getItem(KEY)
         if (r === raw) return cache
@@ -28,7 +30,7 @@ function read(): VolumeState {
 function write(next: VolumeState) {
     cache = next
     raw = JSON.stringify(next)
-    try { localStorage.setItem(KEY, raw) } catch { }
+    try { localStorage.setItem(KEY, raw); memOnly = false } catch { memOnly = true }
     window.dispatchEvent(new Event(EVT)) // แจ้ง component อื่นในแท็บเดียวกัน (event 'storage' ยิงเฉพาะแท็บอื่น)
 }
 

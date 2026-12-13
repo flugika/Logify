@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 // เทสต์เฉพาะส่วนบริสุทธิ์ที่ route ใช้ตรวจ ?kind= — ตัว renderShareCard (satori/ImageResponse) ต้องใช้เทสต์ภาพ/E2E
 vi.mock('next/og', () => ({ ImageResponse: class {} }))
+vi.mock('@/features/articles/lib/queries', () => ({ countArticlesByUser: vi.fn() }))
 vi.mock('@/lib/data', () => ({ getUser: vi.fn(), getArticlesByUser: vi.fn(), getCategories: vi.fn(), getMoods: vi.fn() }))
 vi.mock('@/features/profile/lib/stats', () => ({ computeProfileStats: vi.fn() }))
 vi.mock('@/lib/i18n/t', () => ({ getT: vi.fn() }))

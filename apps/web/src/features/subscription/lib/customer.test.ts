@@ -61,8 +61,8 @@ describe('getOrCreateCustomer', () => {
         expect(sb.client.from).toHaveBeenCalledTimes(1)
     })
 
-    // GAP F-09: two concurrent first requests create two Stripe customers; one is left orphaned.
-    it.fails('IT-CUS-08 creates the Stripe customer with an idempotency key', async () => {
+    // F-09 (fixed): the same key makes concurrent first requests share one Stripe customer.
+    it('IT-CUS-08 creates the Stripe customer with an idempotency key', async () => {
         await getOrCreateCustomer('u1')
         expect(create.mock.calls[0]![1]).toMatchObject({ idempotencyKey: expect.any(String) })
     })

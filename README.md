@@ -18,13 +18,13 @@ A place to write, read, feel, and connect.
 Logify is a bilingual (TH/EN) writing platform for people who want to spend their time writing, not chasing reach. Each piece can carry its own **soundtrack** (with a chosen hook range), a **mood**, a **cover**, and a link to a **book** the author has published. Readers discover work by *feeling*, and every article can be shared as a link, a quote card, or a profile card.
 
 > **Status:** MVP, in pre-launch hardening. Solo, full-stack project: product, UX, frontend, database, security, billing, and CI/CD.
-> **Last reviewed:** 2026-12-01
+> **Last reviewed:** 2026-12-02
 
 ---
 
 ## Contents
 
-[At a glance](#at-a-glance) · [Why Logify](#why-logify) · [Features](#features) · [Tech stack](#tech-stack) · [Architecture](#architecture) · [Engineering highlights](#engineering-highlights) · [Security](#security) · [Quality](#quality) · [Getting started](#getting-started) · [Configuration](#configuration) · [Deployment](#deployment) · [Roadmap](#roadmap) · [Documentation](#documentation) · [Project structure](#project-structure)
+[At a glance](#at-a-glance) · [Why Logify](#why-logify) · [Features](#features) · [Tech stack](#tech-stack) · [Architecture](#architecture) · [Engineering highlights](#engineering-highlights) · [Security](#security) · [Quality](#quality) · [Getting started](#getting-started) · [Configuration](#configuration) · [Deployment](#deployment) · [Feature status](#feature-status-and-kill-switches) · [Roadmap](#roadmap) · [Documentation](#documentation) · [Project structure](#project-structure)
 
 ## At a glance
 
@@ -35,7 +35,7 @@ Logify is a bilingual (TH/EN) writing platform for people who want to spend thei
 | **Tests** | ~146 test files: unit, component, and DB integration against a real local Supabase |
 | **Security audit** | Automated static, dependency, and live-DB audit; latest report has no critical, high, medium, or low findings |
 | **Delivery** | GitHub Actions CI, then CD with migration dry run, manual approval gate, and Vercel production deploy |
-| **Monetization** | Creator Plus subscription (Stripe: card and PromptPay), feature-flag driven entitlements |
+| **Monetization** | Creator Plus subscription (Stripe: card and PromptPay), feature-key driven entitlements, per-feature status switches |
 
 ## Why Logify
 
@@ -49,7 +49,8 @@ Most content platforms optimize for engagement. Logify optimizes for the **exper
 
 **Writing**
 - TipTap editor stored as JSON and rendered by our own renderer (no raw HTML). Custom blocks: dialogue, chat bubbles, scene break, figure. Marks: theme-safe text color and highlight.
-- Drafts, 21:9 cover cropping, writing goal, automatic language detection, scheduled publishing and series (Plus).
+- Drafts, 21:9 cover cropping, writing goal, and automatic language detection.
+- Creator Plus writing tools (scheduled publishing, series, collections, workspaces) are not shipped yet. See the [roadmap](#roadmap).
 
 **Music**
 - YouTube embeds with `start`/`end` hook ranges; audio is never stored by Logify.
@@ -114,6 +115,7 @@ The database is the authority: the app checks rights to give good UX, and Postgr
 - **Idempotent billing.** The webhook re-fetches the subscription from Stripe on every event, so duplicate or out-of-order events converge to the same state.
 - **Signed share cards.** Crawlers cannot log in, so Plus card options are authorized by an HMAC on the URL, verified in constant time.
 - **Theme-safe rich text.** Writers choose among six color tokens, never hex, so contrast holds in light and dark.
+- **One status table for every switch.** Each feature, Plus or not, is `live`, `coming_soon`, or `off`. The database enforces it in the entitlement resolver and in guard triggers, so turning something off also stops direct API calls, not just the button. See [Feature status](#feature-status-and-kill-switches).
 
 ## Security
 
@@ -121,7 +123,7 @@ The database is the authority: the app checks rights to give good UX, and Postgr
 - `SECURITY DEFINER` functions pin `search_path` and never trust a caller-supplied user id; anonymous actions go through service-role wrappers.
 - Rate limits enforced in the database, upload validation, Turnstile on auth forms, allow-listed push endpoints, prototype-pollution guard on article JSON.
 - Security headers in place (HSTS, frame denial, referrer and permissions policies). CSP is deployed in report-only mode and is on the roadmap to enforce.
-- `pnpm security:full` runs the audit locally and writes `docs/security-report.md`.
+- `pnpm security:all` runs the audit locally and writes `docs/security-report.md`.
 
 Details and trade-offs are in [`docs/architecture.md`](docs/architecture.md#4-security-model) and [known limitations](docs/architecture.md#14-known-limitations-and-trade-offs). Please report vulnerabilities privately (see [CONTRIBUTING](CONTRIBUTING.md#security)).
 
@@ -155,7 +157,7 @@ Common commands, run from `apps/web`:
 | `pnpm typecheck` / `pnpm lint` | Static checks |
 | `pnpm test` / `test:watch` | Unit and component tests |
 | `pnpm test:db` / `test:all` | DB tests against local Supabase (port 54322) / everything |
-| `pnpm security` / `security:db` / `security:full` | Security audit levels |
+| `pnpm security` / `security:db` / `security:all` | Security audit levels |
 | `pnpm embeds` / `embeds:all` | Re-check YouTube embeddability |
 | `pnpm vapid` | Generate Web Push keys |
 
@@ -193,15 +195,41 @@ Storage URLs are environment-specific and live in the `app_config` table (`stora
 
 Scheduled work: Vercel cron purges expired deleted articles daily; `pg_cron` handles trending, reading profiles, notification cleanup, and the per-minute push dispatcher. See [background jobs](docs/architecture.md#12-background-jobs).
 
+## Feature status and kill switches
+
+One table, `feature_status`, controls every switch. A missing row means `live`.
+
+| Status | Meaning |
+|---|---|
+| `live` | Normal |
+| `coming_soon` | Not shipped. Nobody can use it, paying members included. Shown as "Coming soon". |
+| `off` | Paused. Same blocking, shown as "Temporarily unavailable". Optional `until` resumes it automatically. |
+
+**Keys.** Plus keys (`share.hd`, `analytics.access`, ...) and site keys: `auth.signup`, `article.write`, `article.publish`, `engage.like`, `engage.save`, `engage.follow`, `report.submit`, `music.suggest`, `share.link`.
+
+**How to flip a switch**
+- Admins: `/{locale}/admin/features`. Each change is written to `moderation_log`.
+- Fallback: `supabase/snippets/feature_status.sql` in the SQL editor.
+- Stop selling Plus (existing members unaffected): `plans.is_active = false` (`supabase/snippets/plus_toggle.sql`).
+
+**How it is enforced**
+- Plus keys: `_entitlement()` returns nothing unless `feature_state(key) = 'live'`, so RLS, triggers, `has_feature`, and `my_entitlements()` all follow.
+- Site keys: `BEFORE INSERT` guard triggers (`trg_feature_guard`) on `auth.users`, `articles`, `likes`, `saves`, `follows`, `reports`, `music_suggestions`, and `share_links` raise `feature_disabled:<key>`. Un-liking and un-following stay allowed. Admins bypass the guard except for sign-up.
+- Pages: bind a route to a key in `lib/auth/access.ts` (`switch`) and call `gatePage`.
+- Failure mode: if `feature_status` cannot be read the site stays open (`live`); Plus entitlements still fail closed.
+- Tests: a registry test asserts every site key has a guard in a migration.
+
+Add a switch: add the key to `SITE_SWITCHES` and `SWITCH_NAMES`, add a guard trigger in a migration, add it to the admin list (automatic).
+
 ## Roadmap
 
 ✅ done · 🚧 in progress · 🔜 next · 💡 proposed
 
 **P0, before public launch**
 - ✅ Reports and moderation, books, RLS and security review, critical-flow tests, CI/CD, backups tested, legal policies, notifications, support desk, For You, song search
+- ✅ Feature status switches (`feature_status`, `/admin/features`, DB guards, "coming soon")
 - 🚧 Production Stripe go-live (business verification, live restricted key, rerun price setup)
 - 🔜 Error monitoring and a documented rollback procedure
-- 🔜 Feature flag for the subscription plan and features
 - 🔜 Promote CSP from report-only to enforced
 
 **P1, launch window**
@@ -213,8 +241,14 @@ Scheduled work: Vercel cron purges expired deleted articles daily; `pg_cron` han
 - 🔜 Unified audit trail (`support_events` and `moderation_log` share `(actor, action, target, at)`, exposed as `admin_audit`)
 - 🔜 Article review workflow
 
-**Creator Plus: doing more** (each ships as a new feature key)
-- ✅ Scheduling, series, collections, workspaces, profile customization, premium typography, analytics, advanced share tools, stats digest notification
+**Creator Plus** (each ships as a new feature key; unfinished ones stay `coming_soon`)
+- ✅ Advanced share tools: custom backgrounds, multi-range selection, premium layouts, 2x export, saved presets
+- 🚧 Profile customization (colors, layout, theme)
+- 🔜 Premium typography, starting with article fonts
+- 🔜 Reading analytics dashboard (per-article stats exist; the author-level dashboard does not)
+- 🔜 Series (database guard exists, no UI yet)
+- 🔜 Scheduled publishing, collections, workspaces
+- 🔜 Stats digest notification (key and skeleton only)
 - 💡 Deeper writer insights, AI-assist quota, version history, more theme-safe colors, pinned article and featured book
 - 💡 Priority song review, more hook presets, PDF/EPUB export, more card templates
 - 💡 Subscriber-only articles and early access (with MVP 2)
@@ -249,6 +283,10 @@ Logify
 │     └─ ci.yml
 ├─ apps
 │  └─ web
+│     ├─ e2e
+│     │  ├─ access.e2e.ts
+│     │  ├─ share-fit.e2e.ts
+│     │  └─ upload-exif.e2e.ts
 │     ├─ public
 │     │  ├─ favicon
 │     │  │  ├─ icon-dark.png
@@ -261,6 +299,7 @@ Logify
 │     │  ├─ check-db.mjs
 │     │  ├─ check-embeds.mjs
 │     │  ├─ clean-covers.mjs
+│     │  ├─ known.mjs
 │     │  ├─ security-audit.allow.json
 │     │  ├─ security-audit.mjs
 │     │  ├─ stripe-setup.mjs
@@ -336,6 +375,8 @@ Logify
 │     │  │  │  ├─ [...rest]
 │     │  │  │  │  └─ page.tsx
 │     │  │  │  ├─ admin
+│     │  │  │  │  ├─ features
+│     │  │  │  │  │  └─ page.tsx
 │     │  │  │  │  ├─ music
 │     │  │  │  │  │  └─ page.tsx
 │     │  │  │  │  ├─ reports
@@ -345,6 +386,7 @@ Logify
 │     │  │  │  │  └─ layout.tsx
 │     │  │  │  ├─ loading
 │     │  │  │  │  └─ page.tsx
+│     │  │  │  ├─ error.tsx
 │     │  │  │  ├─ layout.tsx
 │     │  │  │  ├─ loading.tsx
 │     │  │  │  └─ not-found.tsx
@@ -363,6 +405,9 @@ Logify
 │     │  │  │  │  └─ purge-articles
 │     │  │  │  │     ├─ route.test.ts
 │     │  │  │  │     └─ route.ts
+│     │  │  │  ├─ errors
+│     │  │  │  │  ├─ route.test.ts
+│     │  │  │  │  └─ route.ts
 │     │  │  │  ├─ profile-card
 │     │  │  │  │  └─ [username]
 │     │  │  │  │     ├─ route.test.ts
@@ -453,6 +498,7 @@ Logify
 │     │  │  │  │  ├─ ShareStats.tsx
 │     │  │  │  │  ├─ SongSearch.tsx
 │     │  │  │  │  ├─ StoryGrid.tsx
+│     │  │  │  │  ├─ StoryRenderer.test.tsx
 │     │  │  │  │  ├─ StoryRenderer.tsx
 │     │  │  │  │  ├─ TiltArticle.tsx
 │     │  │  │  │  ├─ ViewTracker.tsx
@@ -486,6 +532,7 @@ Logify
 │     │  │  │  │  ├─ detect-lang.ts
 │     │  │  │  │  ├─ mood-palette.test.ts
 │     │  │  │  │  ├─ mood-palette.ts
+│     │  │  │  │  ├─ queries.cache.test.ts
 │     │  │  │  │  ├─ queries.test.ts
 │     │  │  │  │  ├─ queries.ts
 │     │  │  │  │  ├─ search.test.ts
@@ -518,8 +565,6 @@ Logify
 │     │  │  │     ├─ focus-invalid.ts
 │     │  │  │     ├─ password-policy.test.ts
 │     │  │  │     ├─ password-policy.ts
-│     │  │  │     ├─ queries.test.ts
-│     │  │  │     ├─ queries.ts
 │     │  │  │     ├─ reset.test.ts
 │     │  │  │     └─ reset.ts
 │     │  │  ├─ books
@@ -552,6 +597,28 @@ Logify
 │     │  │  │     ├─ actions.ts
 │     │  │  │     ├─ queries.test.ts
 │     │  │  │     └─ queries.ts
+│     │  │  ├─ errors
+│     │  │  │  ├─ components
+│     │  │  │  │  ├─ ClientErrorReporter.tsx
+│     │  │  │  │  ├─ ErrorDetail.tsx
+│     │  │  │  │  ├─ ErrorsAdmin.test.tsx
+│     │  │  │  │  ├─ ErrorsAdmin.tsx
+│     │  │  │  │  └─ parts.tsx
+│     │  │  │  ├─ lib
+│     │  │  │  │  ├─ admin-actions.test.ts
+│     │  │  │  │  ├─ admin-actions.ts
+│     │  │  │  │  ├─ queries.ts
+│     │  │  │  │  ├─ report.test.ts
+│     │  │  │  │  └─ report.ts
+│     │  │  │  ├─ types.test.ts
+│     │  │  │  └─ types.ts
+│     │  │  ├─ feature-status
+│     │  │  │  ├─ components
+│     │  │  │  │  ├─ FeaturesAdmin.tsx
+│     │  │  │  │  └─ StatusNotice.tsx
+│     │  │  │  └─ lib
+│     │  │  │     ├─ admin-actions.ts
+│     │  │  │     └─ admin-queries.ts
 │     │  │  ├─ legal
 │     │  │  │  ├─ components
 │     │  │  │  │  ├─ LegalBody.tsx
@@ -561,6 +628,19 @@ Logify
 │     │  │  │  │  └─ LegalPage.tsx
 │     │  │  │  ├─ content.test.ts
 │     │  │  │  └─ content.ts
+│     │  │  ├─ monitor
+│     │  │  │  ├─ components
+│     │  │  │  │  ├─ ApiPanel.tsx
+│     │  │  │  │  ├─ LogStream.tsx
+│     │  │  │  │  ├─ monitor.test.tsx
+│     │  │  │  │  ├─ MonitorConsole.tsx
+│     │  │  │  │  └─ term.tsx
+│     │  │  │  ├─ lib
+│     │  │  │  │  ├─ actions.test.ts
+│     │  │  │  │  ├─ actions.ts
+│     │  │  │  │  ├─ format.test.ts
+│     │  │  │  │  └─ format.ts
+│     │  │  │  └─ types.ts
 │     │  │  ├─ music
 │     │  │  │  ├─ components
 │     │  │  │  │  ├─ DefaultMark.tsx
@@ -747,6 +827,7 @@ Logify
 │     │  │     ├─ lib
 │     │  │     │  ├─ actions.test.ts
 │     │  │     │  ├─ actions.ts
+│     │  │     │  ├─ admin-actions.capture.test.ts
 │     │  │     │  ├─ admin-actions.test.ts
 │     │  │     │  ├─ admin-actions.ts
 │     │  │     │  ├─ queries.test.ts
@@ -769,6 +850,23 @@ Logify
 │     │  │  │  ├─ catalog.ts
 │     │  │  │  ├─ index.test.ts
 │     │  │  │  └─ index.ts
+│     │  │  ├─ errors
+│     │  │  │  ├─ capture.test.ts
+│     │  │  │  ├─ capture.ts
+│     │  │  │  ├─ client.test.ts
+│     │  │  │  ├─ client.ts
+│     │  │  │  ├─ error-like.ts
+│     │  │  │  ├─ fingerprint.test.ts
+│     │  │  │  ├─ fingerprint.ts
+│     │  │  │  ├─ ingest.test.ts
+│     │  │  │  ├─ ingest.ts
+│     │  │  │  ├─ scrub.test.ts
+│     │  │  │  └─ scrub.ts
+│     │  │  ├─ feature-status
+│     │  │  │  ├─ catalog.test.ts
+│     │  │  │  ├─ catalog.ts
+│     │  │  │  ├─ copy.ts
+│     │  │  │  └─ index.ts
 │     │  │  ├─ i18n
 │     │  │  │  ├─ articles
 │     │  │  │  │  ├─ articles.ts
@@ -786,10 +884,18 @@ Logify
 │     │  │  │  │  └─ books.ts
 │     │  │  │  ├─ engagement
 │     │  │  │  │  └─ engagement.ts
+│     │  │  │  ├─ errors
+│     │  │  │  │  ├─ admin.test.ts
+│     │  │  │  │  └─ admin.ts
+│     │  │  │  ├─ feature-status
+│     │  │  │  │  └─ admin.ts
 │     │  │  │  ├─ legal
 │     │  │  │  │  └─ legal.ts
 │     │  │  │  ├─ library
 │     │  │  │  │  └─ library.ts
+│     │  │  │  ├─ monitor
+│     │  │  │  │  ├─ monitor.test.ts
+│     │  │  │  │  └─ monitor.ts
 │     │  │  │  ├─ music
 │     │  │  │  │  ├─ admin.ts
 │     │  │  │  │  ├─ hook.ts
@@ -813,6 +919,9 @@ Logify
 │     │  │  ├─ images
 │     │  │  │  ├─ upload.test.ts
 │     │  │  │  └─ upload.ts
+│     │  │  ├─ monitor
+│     │  │  │  ├─ api-metrics.test.ts
+│     │  │  │  └─ api-metrics.ts
 │     │  │  ├─ og
 │     │  │  │  ├─ fonts.test.ts
 │     │  │  │  ├─ fonts.ts
@@ -841,6 +950,8 @@ Logify
 │     │  │  ├─ palette.ts
 │     │  │  ├─ plain-text.test.ts
 │     │  │  ├─ plain-text.ts
+│     │  │  ├─ safe-cut.test.ts
+│     │  │  ├─ safe-cut.ts
 │     │  │  ├─ search.test.ts
 │     │  │  ├─ search.ts
 │     │  │  ├─ slug.test.ts
@@ -854,6 +965,9 @@ Logify
 │     │  │  └─ use-fuzzy.ts
 │     │  ├─ types
 │     │  │  └─ css.d.ts
+│     │  ├─ instrumentation-node.ts
+│     │  ├─ instrumentation.test.ts
+│     │  ├─ instrumentation.ts
 │     │  ├─ middleware.test.ts
 │     │  └─ middleware.ts
 │     ├─ tests
@@ -865,13 +979,19 @@ Logify
 │     │  │  ├─ _act.ts
 │     │  │  ├─ _global-setup.ts
 │     │  │  ├─ _helpers.ts
+│     │  │  ├─ api-monitoring.db.test.ts
 │     │  │  ├─ articles.db.test.ts
+│     │  │  ├─ authz-sweep.db.test.ts
 │     │  │  ├─ billing-gaps.db.test.ts
 │     │  │  ├─ billing.db.test.ts
 │     │  │  ├─ books.db.test.ts
+│     │  │  ├─ definer-public.db.test.ts
 │     │  │  ├─ engagement-limits.db.test.ts
 │     │  │  ├─ engagement.db.test.ts
+│     │  │  ├─ errors.db.test.ts
+│     │  │  ├─ feature-status.db.test.ts
 │     │  │  ├─ integrity.db.test.ts
+│     │  │  ├─ moderation-guard.db.test.ts
 │     │  │  ├─ music-suggestion.db.test.ts
 │     │  │  ├─ music.db.test.ts
 │     │  │  ├─ notifications.db.test.ts
@@ -881,9 +1001,11 @@ Logify
 │     │  │  ├─ rate-limit-triggers.db.test.ts
 │     │  │  ├─ reading-profile.db.test.ts
 │     │  │  ├─ reports.db.test.ts
+│     │  │  ├─ review-bypass.db.test.ts
 │     │  │  ├─ rls.db.test.ts
 │     │  │  ├─ sec-extra.db.test.ts
 │     │  │  ├─ share.db.test.ts
+│     │  │  ├─ staff-counts.db.test.ts
 │     │  │  ├─ support.db.test.ts
 │     │  │  └─ terms.db.test.ts
 │     │  └─ mocks
@@ -891,8 +1013,11 @@ Logify
 │     │     └─ supabase.ts
 │     ├─ .env.example
 │     ├─ eslint.config.mjs
+│     ├─ known-bugs.txt
+│     ├─ known-todo.txt
 │     ├─ next.config.mjs
 │     ├─ package.json
+│     ├─ playwright.config.ts
 │     ├─ postcss.config.mjs
 │     ├─ tailwind.config.ts
 │     ├─ tsconfig.json
@@ -900,6 +1025,8 @@ Logify
 │     ├─ vitest.config.mts
 │     └─ vitest.setup.ts
 ├─ docs
+│  ├─ ARCHITECTURE.md
+│  ├─ CONTRIBUTING.md
 │  ├─ Logify — Test Plan (Vitest + Playwright).md
 │  ├─ Logify___Test_Plan__Vitest___Playwright__v1_3.md
 │  ├─ Logify___Test_Plan__Vitest___Playwright__v1_4.md
@@ -986,22 +1113,51 @@ Logify
 │  │  ├─ 20261130000002_revoke_truncate_trigger.sql
 │  │  ├─ 20261130000003_push_endpoint_allowlist.sql
 │  │  ├─ 20261130000004_hide_deleted_author_articles.sql
-│  │  └─ 20261201000000_block_proto_keys_in_content.sql
+│  │  ├─ 20261201000000_block_proto_keys_in_content.sql
+│  │  ├─ 20261202000000_feature_status.sql
+│  │  ├─ 20261206000000_error_monitoring.sql
+│  │  ├─ 20261207000000_api_monitoring.sql
+│  │  ├─ 20261208000000_error_ingest_hardening.sql
+│  │  ├─ 20261209000000_staff_counts_merge.sql
+│  │  ├─ 20261212000000_can_add_nonneg.sql
+│  │  ├─ 20261212000001_taxonomy_slug_format.sql
+│  │  ├─ 20261212000002_guard_books_series.sql
+│  │  ├─ 20261212000003_share_link_author_active.sql
+│  │  ├─ 20261212000004_flag_review_content.sql
+│  │  ├─ 20261212000005_users_media_no_traversal.sql
+│  │  ├─ 20261212000006_billing_integrity.sql
+│  │  ├─ 20261212000007_svc_restore_identity.sql
+│  │  ├─ 20261212000008_billing_period_fixes.sql
+│  │  ├─ 20261212000009_app_config_base_slash.sql
+│  │  ├─ 20261212000010_articles_empty_whitespace.sql
+│  │  ├─ 20261212000011_article_hook_range.sql
+│  │  ├─ 20261212000012_suggestion_null_hook.sql
+│  │  ├─ 20261212000013_manual_grant_beside_paid.sql
+│  │  ├─ 20261212000014_reading_null_flag_neg_limit.sql
+│  │  ├─ 20261212000015_articles_plain_tail.sql
+│  │  ├─ 20261212000016_users_links_cap.sql
+│  │  ├─ 20261212000017_engagement_unlike_cleanup.sql
+│  │  ├─ 20261212000018_users_links_cap_match_shape.sql
+│  │  └─ 20261212000019_purge_old_data_after_media.sql
 │  ├─ snippets
 │  │  ├─ 00_phase0_checks.sql
 │  │  ├─ 01_seed_cleanup_and_followup.sql
 │  │  ├─ 02_review_allowlisted_functions.sql
+│  │  ├─ 99_verify_reading_profile.sql
 │  │  ├─ 99_verify_rls.sql
 │  │  ├─ 99_verify_support.sql
 │  │  ├─ activate_plus.sql
+│  │  ├─ feature_status.sql
 │  │  ├─ notifications_cron.sql
 │  │  ├─ plus_toggle.sql
 │  │  ├─ rollback_reading_profile.sql
 │  │  ├─ test_cancel_flow.sql
+│  │  ├─ Untitled query 176.sql
 │  │  └─ verify_reading_profile.sql
 │  ├─ config.toml
 │  └─ seed.sql
 ├─ .gitignore
+├─ .gitleaksignore
 ├─ package.json
 ├─ pnpm-workspace.yaml
 └─ README.md

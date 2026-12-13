@@ -27,5 +27,5 @@ export function moodPalette(tokens: string[], fallback: string = 'accent') {
     if (next) out.push(next)
   }
   while (out.length < 3) out.push(base)
-  return { tokens: out as [ColorToken, ColorToken, ColorToken], real: Math.min(real.length, 3) || 1 }
+  return { tokens: out as [ColorToken, ColorToken, ColorToken], real: Math.min(new Set(real).size, 3) || 1 }
 }

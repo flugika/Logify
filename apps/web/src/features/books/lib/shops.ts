@@ -13,8 +13,10 @@ export type Shop = { domain: string; label: string }
 export function normalizeUrl(raw: string): string | null {
     const s = raw.trim()
     if (!s || s.length > 500) return null
+    // "amazon.com:443/x" ดูเหมือนมี scheme แต่จริง ๆ คือ host:port
+    const hostPort = /^[a-z0-9-]+(\.[a-z0-9-]+)+:\d{1,5}(?=[/?#]|$)/i.test(s)
     try {
-        const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`)
+        const u = new URL(!hostPort && /^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`)
         if (u.protocol === 'http:') u.protocol = 'https:'
         if (u.protocol !== 'https:' || u.username || u.password) return null
         if (!/^[a-z0-9.-]+$/.test(u.hostname)) return null // กัน IDN/อักขระแปลก
@@ -65,9 +67,12 @@ export function formatTHB(n: number, locale: 'th' | 'en'): string {
 
 /** "249" / "1,249.50" → number | null (ว่าง = null, ผิดรูปแบบ = NaN) */
 export function parsePrice(s: string): number | null {
-    const t = s.replace(/,/g, '').trim()
+    const raw = s.trim()
+    // จุลภาคตามด้วย 1–2 หลัก = ทศนิยม ("249,50"); นอกนั้น = ตัวคั่นหลักพัน ("1,000")
+    const t = /^\d+,\d{1,2}$/.test(raw) ? raw.replace(',', '.') : raw.replace(/,/g, '')
     if (!t) return null
+    if (!/^(\d+\.?\d*|\.\d+)$/.test(t)) return Number.NaN // กัน 0x10, 1e3, -1, 1.2.3
     const n = Number(t)
-    if (!Number.isFinite(n) || n < 0 || n > MAX_PRICE) return Number.NaN
-    return Math.round(n * 100) / 100
+    if (!Number.isFinite(n) || n > MAX_PRICE) return Number.NaN
+    return Math.round(Number(`${t}e2`)) / 100 // ปัดแบบสตริง: 1.005 -> 1.01
 }

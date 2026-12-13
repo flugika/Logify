@@ -2,6 +2,7 @@ import { ImageResponse } from 'next/og'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { getUser, getArticlesByUser, getCategories, getMoods } from '@/lib/data'
+import { countArticlesByUser } from '@/features/articles/lib/queries'
 import { computeProfileStats } from '@/features/profile/lib/stats'
 import { getT } from '@/lib/i18n/t'
 import { PALETTE } from '@/lib/palette'
@@ -61,8 +62,8 @@ const loadFonts = () =>
     ])
 
 export async function renderShareCard(username: string, locale: Locale, kind: CardKind) {
-    const [u, list, categories, moods, [sans, sansB, serifB]] = await Promise.all([
-        getUser(username), getArticlesByUser(username), getCategories(), getMoods(), loadFonts(),
+    const [u, list, categories, moods, [sans, sansB, serifB], total] = await Promise.all([
+        getUser(username), getArticlesByUser(username), getCategories(), getMoods(), loadFonts(), countArticlesByUser(username),
     ])
     if (!u) return null
 
@@ -76,7 +77,7 @@ export async function renderShareCard(username: string, locale: Locale, kind: Ca
     const sub = u.tagline || (!showCat && s.topCategory ? p.signature(nm(s.topCategory)) : '')
     const tracking = locale === 'en' ? 4 : 0 // ไทยห้ามเว้นตัวอักษร สระ/วรรณยุกต์จะแตก
     const stats = [
-        { n: list.length, label: p.stories },
+        { n: total, label: p.stories },
         ...(s.totalMinutes > 0 ? [{ n: s.totalMinutes, label: p.minutes }] : []),
         ...(s.soundtrackCount > 0 ? [{ n: s.soundtrackCount, label: p.soundtrack }] : []),
     ]

@@ -149,7 +149,7 @@ export function planFit(units: readonly ShareUnit[], kind: SizeKind, layout: Lay
             if (totalHeight(units, m, tier, kind, layout, gaps) <= avail) a = m
             else b = m
         }
-        const auto = Math.round(a)
+        const auto = Math.floor(a) // ห้ามปัดขึ้นข้ามขอบการตัดบรรทัด (F-29)
         let maxStep = 0
         for (let k = 1; k <= 2; k++) {
             if (totalHeight(units, Math.round(auto * SIZE_STEPS[2 + k]), tier, kind, layout, gaps) <= avail) maxStep = k

@@ -47,8 +47,8 @@ describe('sendPush', () => {
         await sendPush(SUB, MSG, true)
         expect(h.send.mock.calls[1][2]).toEqual({ TTL: 86400, urgency: 'high' })
     })
-    it.each([[404, 'gone'], [410, 'gone'], [400, 'fail'], [401, 'fail'], [403, 'fail'], [413, 'fail'], [429, 'fail'], [500, 'fail'], [undefined, 'fail']])(
-        'IT-PUSH-05 status %s -> %s (only 404/410 delete the subscription)', async (statusCode, want) => {
+    it.each([[404, 'gone'], [410, 'gone'], [401, 'gone'], [403, 'gone'], [400, 'fail'], [413, 'fail'], [429, 'fail'], [500, 'fail'], [undefined, 'fail']])(
+        'IT-PUSH-05 status %s -> %s (404/410 = endpoint dead; 401/403 = subscription bound to an old VAPID key)', async (statusCode, want) => {
             withKeys(); h.send.mockRejectedValue(Object.assign(new Error('x'), { statusCode }))
             expect(await (await load())(SUB, MSG)).toBe(want)
         })
@@ -57,7 +57,7 @@ describe('sendPush', () => {
         expect(await (await load())(SUB, MSG)).toBe('fail')
     })
     // F-B6-05: init() runs outside the try block
-    it.fails('IT-PUSH-07 a malformed VAPID key (setVapidDetails throws) gives "fail", not an exception in the cron loop', async () => {
+    it('IT-PUSH-07 a malformed VAPID key (setVapidDetails throws) gives "fail", not an exception in the cron loop', async () => {
         withKeys(); h.set.mockImplementation(() => { throw new Error('Vapid public key must be URL safe Base64') })
         await expect((await load())(SUB, MSG)).resolves.toBe('fail')
     })

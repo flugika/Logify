@@ -1,5 +1,4 @@
 // apps/web/src/features/support/lib/actions.test.ts   P1   IT-SUP-01..14 (plan 15.2)
-// Not run against the real toolchain yet (written from source). it.fails = code differs from the rule in the title -> docs/test-findings-batch5.md
 import { createHash } from 'node:crypto'
 import { headers } from 'next/headers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -121,7 +120,7 @@ describe('submitSupport (IT-SUP)', () => {
             await submitSupport(valid() as never); expect(args()!.p_ip_hash).toBe(sha('svc-key', '1.2.3.4'))
         })
         // F-NEW-26: with neither env set the salt is '' and the hash is a plain sha256 of the IP, silently
-        it.fails('with no salt and no service key the IP is not stored as an unsalted hash', async () => {
+        it('with no salt and no service key the IP is not stored as an unsalted hash', async () => {
             delete process.env.SUPPORT_HASH_SALT; delete process.env.SUPABASE_SERVICE_ROLE_KEY
             withHeaders({ 'x-forwarded-for': '1.2.3.4' })
             await submitSupport(valid() as never)
@@ -182,11 +181,11 @@ describe('submitSupport (IT-SUP)', () => {
     })
 
     describe('IT-SUP-14 cut() must not split an emoji (F-NEW-31)', () => {
-        it.fails('subject cut at 120 leaves no lone surrogate', async () => {
+        it('subject cut at 120 leaves no lone surrogate', async () => {
             await submitSupport(valid({ subject: `${'a'.repeat(119)}😀tail` }) as never)
             expect(loneSurrogate(args()!.p_subject)).toBe(false)
         })
-        it.fails('body cut at 4000 leaves no lone surrogate', async () => {
+        it('body cut at 4000 leaves no lone surrogate', async () => {
             await submitSupport(valid({ body: `${'b'.repeat(3999)}😀tail` }) as never)
             expect(loneSurrogate(args()!.p_body)).toBe(false)
         })

@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GET } from './route'
 
  
-const h = vi.hoisted(() => ({ render: vi.fn() }))
+const h = vi.hoisted(() => ({ render: vi.fn(), rate: vi.fn() }))
+vi.mock('@/features/articles/lib/share/share-actor', () => ({ rateHit: h.rate }))
 vi.mock('@/features/profile/lib/share-card', () => ({
     renderShareCard: h.render,
     // same contract as the real one (share-card.tsx): the 6 known kinds only
@@ -16,7 +17,10 @@ const call = (username: string, qs = '') =>
     GET(new NextRequest(`http://localhost/api/profile-card/${encodeURIComponent(username)}${qs}`), { params: Promise.resolve({ username }) })
 const png = () => new Response('PNGDATA', { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=60, s-maxage=3600' } })
 
-beforeEach(() => { h.render.mockReset(); h.render.mockImplementation(async () => png()) })
+beforeEach(() => {
+    h.render.mockReset(); h.render.mockImplementation(async () => png())
+    h.rate.mockReset(); h.rate.mockResolvedValue(null)
+})
 
 describe('GET /api/profile-card/[username]', () => {
     it.each(['ab', 'Alice', 'a-b', 'a b', 'x'.repeat(21), 'ไทยไทย', '..', '__proto__x!'])(
@@ -70,5 +74,14 @@ describe('GET /api/profile-card/[username]', () => {
     })
 
     // F-B5-05: article-card rate-limits its satori renders; this route has no limiter and `?n=random` skips the CDN cache
-    it.todo('IT-PCARD-08 (spec needed) rate limit / canonical query string for the profile card, like article-card has')
+    it('IT-PCARD-08 rate limited -> 429 before rendering; scope follows the request', async () => {
+        h.rate.mockResolvedValue(5)
+        const r = await call('alice', '?n=random')
+        expect(r.status).toBe(429); expect(r.headers.get('retry-after')).toBe('5'); expect(r.headers.get('cache-control')).toBe('no-store')
+        expect(h.render).not.toHaveBeenCalled()
+        for (const [qs, scope] of [['', 'preview'], ['?kind=og', 'og'], ['?dl=1', 'download']]) {
+            await call('alice', qs)
+            expect(h.rate).toHaveBeenLastCalledWith(scope)
+        }
+    })
 })

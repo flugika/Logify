@@ -1,4 +1,5 @@
 import 'server-only'
+import { createHash } from 'node:crypto'
 import { getStripe } from '@/features/subscription/lib/stripe'
 import { serviceClient } from './service-client'
 
@@ -11,10 +12,12 @@ export async function getOrCreateCustomer(userId: string, email?: string | null)
   if (found.error) throw found.error
   if (found.data?.stripe_customer_id) return found.data.stripe_customer_id as string
 
-  const customer = await getStripe().customers.create({
-    email: email ?? undefined,
-    metadata: { user_id: userId },
-  })
+  // คำขอพร้อมกันได้ customer ตัวเดียวกัน; อีเมลอยู่ใน key เพราะ Stripe ปฏิเสธ key เดิมที่พารามิเตอร์ต่างกัน
+  const emailHash = createHash('sha256').update(email ?? '').digest('hex').slice(0, 16)
+  const customer = await getStripe().customers.create(
+    { email: email ?? undefined, metadata: { user_id: userId } },
+    { idempotencyKey: `customer:${userId}:${emailHash}` },
+  )
   const ins = await db.from('billing_customers').insert({ user_id: userId, stripe_customer_id: customer.id })
   if (ins.error) {
     // สองคำขอพร้อมกัน: อีกฝั่งสร้างไปก่อน ใช้ของเขา

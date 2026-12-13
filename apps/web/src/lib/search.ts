@@ -5,10 +5,19 @@ import { createFuzzy, type FuzzyKey, type FuzzyOptions } from './fuzzy'
 export { createFuzzy, normalize, scoreText, toGetter } from './fuzzy'
 export type { FuzzyKey, FuzzyOptions, Fuzzy } from './fuzzy'
 
-/** อ่านคำค้นจาก searchParams อย่างปลอดภัย: รับ string | string[] | undefined, ตัดช่องว่างซ้ำ, จำกัดความยาว */
+const graphemes = new Intl.Segmenter('th', { granularity: 'grapheme' })
+
+/** อ่านคำค้นจาก searchParams อย่างปลอดภัย: ตัดช่องว่างซ้ำ และจำกัดความยาวโดยไม่ตัดกลางอักขระ */
 export function readQuery(raw: string | string[] | undefined, max = 80): string {
   const v = Array.isArray(raw) ? raw[0] : raw
-  return (v ?? '').trim().replace(/\s+/g, ' ').slice(0, max)
+  const s = (v ?? '').trim().replace(/\s+/g, ' ')
+  if (s.length <= max) return s
+  let out = ''
+  for (const { segment } of graphemes.segment(s)) {
+    if (out.length + segment.length > max) break
+    out += segment
+  }
+  return out.trimEnd()
 }
 
 /** สร้างลิงก์ + query string: ข้ามค่า null / undefined / '' ให้เอง */
@@ -18,7 +27,8 @@ export function buildHref(base: string, params: Record<string, string | number |
     if (v !== null && v !== undefined && v !== '') qs.set(k, String(v))
   }
   const s = qs.toString()
-  return s ? `${base}?${s}` : base
+  if (!s) return base
+  return `${base}${base.includes('?') ? '&' : '?'}${s}`
 }
 
 /**

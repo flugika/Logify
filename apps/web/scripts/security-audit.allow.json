@@ -5,7 +5,9 @@
     "_author_active",
     "music_library_public",
     "pick_daily_vinyl",
-    "resolve_share_link"
+    "resolve_share_link",
+    "feature_state",
+    "feature_status_public"
   ],
   "authExec": [
     "set_user_role",
@@ -17,22 +19,77 @@
     "SEED-admin-account",
     "SQL-policy-true-low",
     "HOST-hardcoded",
-    "HDR-csp-unsafe-inline",
-    "AUTHZ-actions-review"
+    "HDR-csp-unsafe-inline"
   ],
+  "actionFilesReviewed": {
+    "features/articles/lib/actions.ts": "865bc28eb7a8b673",
+    "features/articles/lib/share/share-actions.ts": "e6eca24c50320c6f",
+    "features/articles/lib/view-stats.ts": "88694c9ff9808d22",
+    "features/auth/lib/auth.ts": "a338b168424c788f",
+    "features/auth/lib/reset.ts": "43acc1c021615f21",
+    "features/engagement/lib/actions.ts": "8cae59ee88c83539",
+    "features/errors/lib/admin-actions.ts": "e2d21faf3f0b02cf",
+    "features/music/lib/admin.ts": "85c6d274e642104f",
+    "features/notifications/lib/actions.ts": "9d3e25c000233831",
+    "features/profile/lib/actions.ts": "53918d31c97f43de",
+    "features/reading/lib/actions.ts": "1ff9df55efb13105",
+    "features/reports/lib/admin.ts": "08351691f23e08f4",
+    "features/subscription/lib/actions.ts": "11f19aef29f39246",
+    "features/support/lib/admin-actions.ts": "857633e40f8d6128"
+  },
+  "expectedStaffIds": [],
+  "requireAdminMfa": true,
+  "expectedManualAccess": 0,
+  "publicRoutes": [
+    "api/article-card/[slug]/route.ts",
+    "api/profile-card/[username]/route.ts"
+  ],
+  "columnWriteOk": [
+    "articles.status",
+    "articles.word_count",
+    "books.price_thb",
+    "books.status",
+    "series.deleted_at"
+  ],
+  "minTests": {},
+  "requiredTags": [],
+  "negativeCaseFns": [
+    "resolve_share_link",
+    "feed_for_you"
+  ],
+  "realtimeOk": [
+    "notifications"
+  ],
+  "_hash": {
+    "_author_active": "8bbd847ee8f811acf6510a93a2f2ce21",
+    "can_add": "ceb2782b62fc993e8b054de4d39d0307",
+    "feature_state": "4558357b092a2480b86df7afce09f208",
+    "feature_status_public": "5f3405f1395da936dede3cdb9aa858aa",
+    "is_moderator": "746031fe9ef12e1ff39d84c8cad4661f",
+    "is_username_available": "06bee606ffd5ae6753f91ebd1322575e",
+    "music_library_public": "5ae2ea187cbf86832d52a777edc964cf",
+    "pick_daily_vinyl": "37b7a33a28b3226a1b5d209535f6e6fc",
+    "resolve_share_link": "03b96c3f2fa3dc6ea34f32377acafbb1",
+    "set_follow": "7cb5ea9f103c22f69c793edb30be3157",
+    "set_user_role": "85432beb5c0feab5db5acb583840a8cb",
+    "viewer_follows": "09cb0971f18e6d8478074d85691dfb0e"
+  },
   "_why": {
     "is_username_available": "Verified 2026-12-01: boolean only; regex false positive on param name p_username.",
     "_author_active": "Verified 2026-12-01: boolean 'account not deleted' predicate used by articles RLS.",
     "music_library_public": "Verified 2026-12-01: approved+embeddable+available tracks only, limit 500, no user data.",
-    "resolve_share_link": "Verified 2026-12-01: needs code AND slug; only published/public/not-deleted articles. Keep share_links.code long and random.",
+    "resolve_share_link": "Verified 2026-12-12: needs code AND slug; published/public/not-deleted articles by active authors only. Keep share_links.code long and random.",
     "pick_daily_vinyl": "Verified 2026-12-01: writes one row per day only; worst case = daily track changes.",
-    "set_user_role": "Verified: checks is_admin() inside (init_schema 4.9).",
+    "set_user_role": "Verified 2026-12-12: is_admin() inside; DB-RLS-20/21 cover anon, user, moderator, admin.",
     "set_follow": "Verified 2026-12-01: follower = auth.uid(); argument is the target; rate limited.",
     "viewer_follows": "Verified 2026-12-01: viewer = auth.uid(); argument is the target.",
     "SEED-admin-account": "seed.sql refuses to run on a DB with real users (supabase/seed_guard.sql).",
     "SQL-policy-true-low": "USING (true) only on SELECT of lookup/public tables. Reviewed.",
     "HOST-hardcoded": "Historical migrations are not edited; 20261125000000 moves the value to app_config. Not a secret.",
     "HDR-csp-unsafe-inline": "Accepted until CSP is enforced and nonces are introduced.",
-    "AUTHZ-actions-review": "features/profile/lib/actions.ts only wraps ./queries.ts; every mutation there checks getCurrentUserId() (reviewed 2026-12-01). Re-review if getCurrentUserId changes."
+    "can_add": "Verified 2026-12-12: pure boolean, no uuid argument, identity comes from feature_limit(); caller-supplied p_used only decides their own answer",
+    "actionFilesReviewed": "2026-12-12 (re-review): saveArticle/reportArticle validate every client field (types, UUID/slug/lang regex, caps), inline image filename whitelist, depth limit, surrogate-safe cuts; reset.ts caps IP key, fails open on limiter/admin/email errors and answers { ok: true }. Auth via getCurrentUserId / session; ownership enforced in RPC/RLS.",
+    "articles.status": "Verified 2026-12-12: articles_guard blocks non-moderators from entering/leaving hidden/removed; publish path checks ownership, content and feature switch.",
+    "realtime.notifications": "Verified 2026-12-12: only SELECT policy is recipient_id = auth.uid(); needed for the live bell."
   }
 }

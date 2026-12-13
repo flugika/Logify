@@ -13,10 +13,12 @@ export async function notifyUser(type: NotifType, o: {
 }): Promise<void> {
   const def = NOTIF_REGISTRY[type]
   try {
-    await serviceClient().rpc('notify_svc', {
+    const res = await serviceClient().rpc('notify_svc', {
       p_recipient: o.to, p_type: type, p_group: o.group, p_actor: o.actor ?? null,
       p_target_type: o.target?.type ?? null, p_target_id: o.target?.id ?? null,
       p_payload: o.payload ?? {}, p_window: def.windowSec, p_priority: def.priority,
     })
+    // supabase-js รายงานความล้มเหลวเป็น { error } ไม่ throw
+    if (res?.error) console.error('[notify]', type, res.error)
   } catch (e) { console.error('[notify]', type, e) }
 }

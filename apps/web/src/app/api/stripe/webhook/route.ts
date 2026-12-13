@@ -21,6 +21,11 @@ export async function POST(req: Request) {
   let event: Stripe.Event
   try {
     stripe = getStripe()
+  } catch (e) {
+    console.error('[stripe webhook] not configured', e) // แยกจากลายเซ็นผิด จะได้เห็นใน log
+    return new Response('invalid signature', { status: 400 })
+  }
+  try {
     event = stripe.webhooks.constructEvent(body, signature, secret)
   } catch {
     return new Response('invalid signature', { status: 400 })

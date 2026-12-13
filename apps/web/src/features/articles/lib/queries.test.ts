@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSupabaseMock, type SupabaseMock } from '../../../../tests/mocks/supabase'
 import {
-    getArticle, getArticlesByBook, getArticlesByUser, getFeed, getLibrary, getLibraryCounts,
+    countArticlesByUser, getArticle, getArticlesByBook, getArticlesByUser, getFeed, getLibrary, getLibraryCounts,
     getMyArticle, getMyDraft, getMyDrafts, getReportTopics,
 } from './queries'
 
@@ -11,11 +11,13 @@ import {
 const h = vi.hoisted(() => ({ sb: null as any, uid: vi.fn() }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => h.sb.client }))
 vi.mock('@/lib/auth/session', () => ({ getCurrentUserId: h.uid }))
-// react.cache memoises per request in RSC only; pass through so each call really queries (IT-ARTQ-07 dedupe is a todo below)
+// react.cache memoises per request in RSC only; pass through so each call really queries (IT-ARTQ-07 dedupe is in queries.cache.test.ts)
 vi.mock('react', async (orig) => ({ ...(await orig<typeof import('react')>()), cache: <T,>(fn: T) => fn }))
 
 let sb: SupabaseMock
 const A = 'from:articles'
+const DID = '44444444-4444-4444-8444-444444444444' // draft/article id
+const BKID = '55555555-5555-4555-8555-555555555555' // book id
 const LIVE = { status: 'published', visibility: 'public' }
 const select = (key: string) => String(sb.ops(key).find((o) => o[0] === 'select')?.[1] ?? '')
 const topLevelCols = (s: string) => { const out: string[] = []; let d = 0, cur = ''; for (const ch of s) { if (ch === '(') d++; if (ch === ')') d--; if (ch === ',' && d === 0) { out.push(cur.trim()); cur = '' } else cur += ch } return [...out, cur.trim()] }
@@ -51,7 +53,7 @@ describe('getFeed: latest (IT-ARTQ-01/02)', () => {
         await getFeed({ tab: 'latest', limit })
         expect(sb.ops(A)).toContainEqual(['limit', want])
     })
-    it.fails('IT-ARTQ-01 limit NaN is clamped to a finite number', async () => {
+    it('IT-ARTQ-01 limit NaN is clamped to a finite number', async () => {
         sb.on(A, { data: [] })
         await getFeed({ tab: 'latest', limit: Number.NaN })
         const lim = sb.ops(A).find((o) => o[0] === 'limit')![1] as number
@@ -96,7 +98,7 @@ describe('getFeed: following (IT-ARTQ-03)', () => {
         expect(sb.ops(A)).toContainEqual(['in', 'author_id', ['x', 'y']])
     })
     // F-NEW-15: getForYou caps its id list at 100 because of URL length; following has no cap at all
-    it.fails('500 followed authors do not produce a 500-id URL filter', async () => {
+    it('500 followed authors do not produce a 500-id URL filter', async () => {
         sb.on('from:follows', { data: Array.from({ length: 500 }, (_, i) => ({ following_id: `a${i}` })) }); sb.on(A, { data: [] })
         await getFeed({ tab: 'following' })
         const inOp = sb.ops(A).find((o) => o[0] === 'in')!
@@ -212,7 +214,6 @@ describe('getArticle (IT-ARTQ-07)', () => {
         sb.on(A, { error: { message: 'x' } })
         await expect(getArticle('s')).rejects.toMatchObject({ message: 'x' })
     })
-    it.todo('IT-ARTQ-07 react.cache dedupes two calls in one request (needs a React server runtime; cover with E2E / a render test)')
 })
 
 describe('getArticlesByUser (IT-ARTQ-08)', () => {
@@ -227,17 +228,24 @@ describe('getArticlesByUser (IT-ARTQ-08)', () => {
         expect(sb.ops(A)).toContainEqual(['limit', 200])
     })
     // F-NEW-18 (confirm with the account-deletion process first: if deleting a user hides their articles, this is moot)
-    it.fails('articles of a soft-deleted author are filtered', async () => {
+    it('articles of a soft-deleted author are filtered', async () => {
         sb.on(A, { data: [] })
         await getArticlesByUser('alice')
         expect(sb.ops(A)).toContainEqual(['is', 'author.deleted_at', null])
     })
-    it.todo('IT-ARTQ-08 / F-NEW-16: an author with 201+ stories is counted correctly on the profile and share card (needs a count query; see OGC-PROF-05)')
+    it('IT-ARTQ-08 / F-NEW-16: the story count is a head count query, not capped at 200', async () => {
+        sb.on(A, { count: 201 })
+        expect(await countArticlesByUser('alice')).toBe(201)
+        expect(sb.ops(A)).toContainEqual(['select', 'id, author:users!author_id!inner(id)', { count: 'exact', head: true }])
+        expect(sb.ops(A)).toContainEqual(['eq', 'author.username', 'alice'])
+        expect(sb.ops(A)).toContainEqual(['match', LIVE])
+        expect(sb.ops(A)).toContainEqual(['is', 'author.deleted_at', null])
+    })
 })
 
 describe('getMyDrafts (IT-ARTQ-09/10)', () => {
     const draft = (plain: string, o: Record<string, unknown> = {}) => ({
-        id: 'd1', title: 'T', excerpt: null, cover_path: null, word_count: 3, updated_at: 'u', plain_text: plain,
+        id: 'd1', title: 'T', excerpt: null, cover_path: null, word_count: 3, updated_at: 'u', plain_tail: plain,
         category: { slug: 'c' }, article_moods: [], clip: null, ...o,
     })
     const tail = async (plain: string) => { sb.reset(); sb.on(A, { data: [draft(plain)] }); return (await getMyDrafts())[0].tail }
@@ -250,7 +258,7 @@ describe('getMyDrafts (IT-ARTQ-09/10)', () => {
         sb.on(A, { data: [] })
         await getMyDrafts()
         for (const o of [['eq', 'author_id', 'u1'], ['eq', 'status', 'draft'], ['is', 'deleted_at', null],
-            ['order', 'updated_at', { ascending: false }], ['limit', 60]]) expect(sb.ops(A)).toContainEqual(o)
+        ['order', 'updated_at', { ascending: false }], ['limit', 60]]) expect(sb.ops(A)).toContainEqual(o)
     })
     it('maps moods (primary first, unique), clip and category', async () => {
         sb.on(A, {
@@ -263,7 +271,7 @@ describe('getMyDrafts (IT-ARTQ-09/10)', () => {
         expect(d.moods).toEqual(['a', 'b']); expect(d.clip).toEqual({ title: 'S', artist: 'A' }); expect(d.category).toBe('c')
     })
     // F-NEW-30
-    it.fails('does not fetch the full plain_text of 60 drafts just to show a 160-char tail', async () => {
+    it('does not fetch the full plain_text of 60 drafts just to show a 160-char tail', async () => {
         sb.on(A, { data: [] })
         await getMyDrafts()
         expect(topLevelCols(select(A))).not.toContain('plain_text')
@@ -285,7 +293,7 @@ describe('getMyDrafts (IT-ARTQ-09/10)', () => {
             expect(await tail('y'.repeat(300))).toBe('y'.repeat(160))
         })
         // F-NEW-31
-        it.fails('the cut never starts in the middle of a surrogate pair', async () => {
+        it('the cut never starts in the middle of a surrogate pair', async () => {
             expect(loneSurrogate(await tail(`${'😀'.repeat(100)}a`))).toBe(false)
         })
     })
@@ -299,14 +307,14 @@ describe('getMyDraft / getMyArticle (IT-ARTQ-11)', () => {
     })
     it('signed out -> null; someone else\'s / missing -> null', async () => {
         h.uid.mockResolvedValue(null)
-        expect(await getMyDraft('d1')).toBeNull(); expect(sb.allOps(A)).toHaveLength(0)
+        expect(await getMyDraft(DID)).toBeNull(); expect(sb.allOps(A)).toHaveLength(0)
         h.uid.mockResolvedValue('u1')
-        expect(await getMyDraft('d1')).toBeNull()
+        expect(await getMyDraft(DID)).toBeNull()
         expect(sb.ops(A)).toContainEqual(['eq', 'author_id', 'u1'])
     })
     it('getMyDraft = draft only; getMyArticle = draft or published; both exclude deleted', async () => {
-        await getMyDraft('d1'); expect(sb.ops(A)).toContainEqual(['in', 'status', ['draft']])
-        await getMyArticle('d1'); expect(sb.ops(A)).toContainEqual(['in', 'status', ['draft', 'published']])
+        await getMyDraft(DID); expect(sb.ops(A)).toContainEqual(['in', 'status', ['draft']])
+        await getMyArticle(DID); expect(sb.ops(A)).toContainEqual(['in', 'status', ['draft', 'published']])
         expect(sb.ops(A)).toContainEqual(['is', 'deleted_at', null])
     })
     it('maps fields: owned flag, hook range needs both bounds (0 is valid), books ordered, clip id', async () => {
@@ -316,10 +324,10 @@ describe('getMyDraft / getMyArticle (IT-ARTQ-11)', () => {
                 article_books: [{ position: 1, book_id: 'b1' }, { position: 0, book_id: 'b0' }],
             }),
         })
-        const d = await getMyDraft('d1')
+        const d = await getMyDraft(DID)
         expect(d).toMatchObject({ owned: true, hookRange: { start: 0, end: 9000 }, bookIds: ['b0', 'b1'], clipId: 'c1', categorySlug: 'c', lang: { lang: 'th', source: 'auto' } })
         sb.reset(); sb.on(A, { data: own({ hook_start_ms: 1000, hook_end_ms: null }) })
-        expect((await getMyDraft('d1'))!.hookRange).toBeNull()
+        expect((await getMyDraft(DID))!.hookRange).toBeNull()
     })
     it('only the author\'s own moods (source=owner) are returned, primary first', async () => {
         sb.on(A, {
@@ -330,14 +338,14 @@ describe('getMyDraft / getMyArticle (IT-ARTQ-11)', () => {
                 ],
             }),
         })
-        expect((await getMyDraft('d1'))!.moods).toEqual(['a', 'b'])
+        expect((await getMyDraft(DID))!.moods).toEqual(['a', 'b'])
     })
-    it.fails('moods saved before `source` existed (source null) are not silently dropped', async () => {
+    it('moods saved before `source` existed (source null) are not silently dropped', async () => {
         sb.on(A, { data: own({ article_moods: [{ role: 'primary', source: null, mood: { slug: 'old' } }] }) })
-        expect((await getMyDraft('d1'))!.moods).toEqual(['old'])
+        expect((await getMyDraft(DID))!.moods).toEqual(['old'])
     })
     // F-NEW-29
-    it.fails('a non-UUID id (/th/drafts/xyz) is "not found", not a 500', async () => {
+    it('a non-UUID id (/th/drafts/xyz) is "not found", not a 500', async () => {
         sb.on(A, { error: { message: 'invalid input syntax for type uuid: "xyz"', code: '22P02' } })
         await expect(getMyDraft('xyz')).resolves.toBeNull()
     })
@@ -379,7 +387,7 @@ describe('library (IT-ARTQ-13)', () => {
         expect(sb.ops('from:saves')).toContainEqual(['is', 'article.deleted_at', null])
         expect(sb.ops('from:saves')).toContainEqual(['select', 'article:articles!inner(id)', { count: 'exact', head: true }])
     })
-    it.fails('an unknown kind never queries a table named "undefined"', async () => {
+    it('an unknown kind never queries a table named "undefined"', async () => {
         await getLibrary('bogus' as never).catch(() => { })
         expect(sb.client.from).not.toHaveBeenCalledWith(undefined)
     })
@@ -388,14 +396,14 @@ describe('library (IT-ARTQ-13)', () => {
 describe('getArticlesByBook (IT-ARTQ-14)', () => {
     it('inner join on the book, live rows, limit capped at 200', async () => {
         sb.on(A, { data: [] })
-        await getArticlesByBook('b1', 999)
+        await getArticlesByBook(BKID, 999)
         expect(select(A)).toContain('book_filter:article_books!inner(book_id)')
-        expect(sb.ops(A)).toContainEqual(['eq', 'book_filter.book_id', 'b1'])
+        expect(sb.ops(A)).toContainEqual(['eq', 'book_filter.book_id', BKID])
         expect(sb.ops(A)).toContainEqual(['limit', 200])
         expect(sb.ops(A)).toContainEqual(['match', LIVE])
     })
     // F-NEW-29
-    it.fails('a non-UUID book id (/th/b/xyz) is "no articles", not a 500', async () => {
+    it('a non-UUID book id (/th/b/xyz) is "no articles", not a 500', async () => {
         sb.on(A, { error: { message: 'invalid input syntax for type uuid', code: '22P02' } })
         await expect(getArticlesByBook('xyz')).resolves.toEqual([])
     })

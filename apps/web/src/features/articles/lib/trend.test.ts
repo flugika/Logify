@@ -31,13 +31,13 @@ describe('trendScore', () => {
         const a = art({ like_count: 3, published_at: hoursAgo(5) })
         expect(trendScore(a, NOW)).toBe(trendScore(a, NOW))
     })
-    it.fails('UT-TREND-07 (F-28) published_at in the future (clock skew) must not yield NaN', () => {
+    it('UT-TREND-07 (F-28) published_at in the future (clock skew) must not yield NaN', () => {
         expect(Number.isFinite(trendScore(art({ published_at: hoursAgo(-3), like_count: 1 }), NOW))).toBe(true)
     })
-    it.fails('UT-TREND-08 (F-28) invalid published_at must not yield NaN', () => {
+    it('UT-TREND-08 (F-28) invalid published_at must not yield NaN', () => {
         expect(Number.isFinite(trendScore(art({ published_at: 'not a date', like_count: 1 }), NOW))).toBe(true)
     })
-    it.fails('UT-TREND-09 (F-28) a missing counter is treated as 0, not NaN', () => {
+    it('UT-TREND-09 (F-28) a missing counter is treated as 0, not NaN', () => {
         expect(Number.isFinite(trendScore(art({ reads_completed: undefined, like_count: 1 }), NOW))).toBe(true)
     })
 })

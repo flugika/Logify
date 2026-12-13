@@ -76,13 +76,9 @@ describe('planFit', () => {
     it('UT-FIT-11 text that cannot fit even at the smallest size -> null', () => {
         expect(planFit(units(50000), 'square', 'quote')).toBeNull()
     })
-    // F-29: planFit rounds the binary-search result with Math.round, which can round UP across a line-wrap
-    // boundary and overflow by a whole line (e.g. square/paper, 200 chars: 630px used vs 581px available).
-    // Fix in share-fit.ts: Math.floor(a). Remove the entry below once fixed (it.fails will then turn red).
-    const KNOWN_F29 = new Set(['square/paper'])
+    // F-29 (fixed): planFit floors the binary-search result so it never rounds up across a line-wrap boundary.
     for (const [kind, layout] of PAIRS) {
-        const run = KNOWN_F29.has(`${kind}/${layout}`) ? it.fails : it
-        run(`UT-FIT-12 ${kind}/${layout}: when a plan exists it stays within the text box`, () => {
+        it(`UT-FIT-12 ${kind}/${layout}: when a plan exists it stays within the text box`, () => {
             const u = units(200)
             const r = planFit(u, kind, layout)
             if (!r) return
@@ -130,5 +126,5 @@ describe('fillOf / totalHeight', () => {
     it('UT-FIT-19 total height grows with the number of blocks', () => {
         expect(totalHeight(units(50, 50), 40, 'full', 'square', 'paper')).toBeGreaterThan(totalHeight(units(50), 40, 'full', 'square', 'paper'))
     })
-    it.todo('UT-FIT-20 Thai text: calibrate the per-character width estimate (CHAR = 0.54) against a rendered card; E2E visual check')
+    // UT-FIT-20 (ข้อความไทยที่เรนเดอร์จริง) อยู่ใน e2e/share-fit.e2e.ts
 })

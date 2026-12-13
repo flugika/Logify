@@ -4,6 +4,7 @@ import { headers } from 'next/headers'
 import { getAuthUser } from '@/lib/auth/session'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isSupportKind, type SupportSubmitInput, type SupportSubmitResult } from '../types'
+import { safeSlice } from '@/lib/safe-cut'
 
 /**
  * ส่งเรื่องถึงทีมงาน (ต้องล็อกอิน)
@@ -15,7 +16,7 @@ import { isSupportKind, type SupportSubmitInput, type SupportSubmitResult } from
 const THEMES = ['system', 'light', 'dark']
 const REF_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 
-const cut = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : '')
+const cut = (v: unknown, n: number) => (typeof v === 'string' ? safeSlice(v.trim(), n) : '')
 
 // บอทที่กรอก honeypot ได้เลขอ้างอิงปลอม (ไม่บอกว่าถูกจับได้)
 function fakeRef() {
@@ -45,8 +46,9 @@ export async function submitSupport(input: SupportSubmitInput): Promise<SupportS
         const ip = (h.get('x-forwarded-for')?.split(',')[0] ?? h.get('x-real-ip') ?? '').trim() || null
 
         // เก็บ IP เป็น hash เท่านั้น (ไม่เก็บ IP ดิบ)
-        const salt = process.env.SUPPORT_HASH_SALT ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
-        const ipHash = ip ? createHash('sha256').update(`${salt}:${ip}`).digest('hex').slice(0, 32) : null
+        // ไม่มี salt = ไม่เก็บ IP เลย (hash เปล่าถอดย้อนได้)
+        const salt = process.env.SUPPORT_HASH_SALT || process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+        const ipHash = ip && salt ? createHash('sha256').update(`${salt}:${ip}`).digest('hex').slice(0, 32) : null
 
         // ข้อมูลเทคนิค: whitelist คีย์ + จำกัดความยาว (request_id ไว้เชื่อมกับ log ในอนาคต)
         const ctx: Record<string, string> = { request_id: randomUUID(), locale }

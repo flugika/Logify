@@ -1,4 +1,4 @@
-// apps/web/tests/db/music.db.test.ts   P1  (not yet run against a real DB)
+// apps/web/tests/db/music.db.test.ts   P1
 // 20261112000000_daily_vinyl.sql (pick_daily_vinyl) + 20261112000001_default_hook_rules.sql (admin_save_clip, one default hook per track).
 // music_tracks / music_clips definitions were not available: rows are filled from information_schema like mkBook() in books.db.test.ts.
 // If a required column cannot be filled (or a CHECK rejects the filler), pass it in `overrides` in mkRow() calls below.
@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest'
 import { DB_URL, useDb, type Row } from './_helpers'
 import { makeAct } from './_act'
 
- 
+
 describe.skipIf(!DB_URL)('DB music: daily vinyl + default hook (DB-MUS)', () => {
     const d = useDb()
     const { q, inTx, mkUser, attempt } = d
@@ -182,6 +182,26 @@ describe.skipIf(!DB_URL)('DB music: daily vinyl + default hook (DB-MUS)', () => 
             await expect(attempt(() => act(a, async () => (await q(
                 `select public.submit_music_suggestion($1::uuid,'u','dQw4w9WgXcQ','t','a',null,200,true,0,10000,array[1]::smallint[],null)`, [b])).rows)))
                 .rejects.toMatchObject({ code: '42501' })
+        }))
+    })
+    describe('music_library_public', () => {
+        it('DB-MUS-40 lists only approved, embeddable, available tracks that have an active clip; no extra columns', () => inTx(async () => {
+            const o = await mkUser('o')
+            const withClip = async (override: Record<string, unknown> = {}) => {
+                const t = await mkTrack(o, override)
+                await mkRow('music_clips', o, { track_id: t, start_ms: 0, end_ms: 6000, is_default: true, status: 'active' })
+                return t
+            }
+            const good = await withClip()
+            const bad = [await withClip({ embeddable: false }), await withClip({ availability: 'unavailable' }), await mkTrack(o)]
+            const st = await otherStatus()
+            if (st) bad.push(await withClip({ status: st }))
+            await isolate([good, ...bad])
+
+            const list = (await one('select public.music_library_public(500) as r')).r as Row[]
+            expect(list.map((x) => x.id)).toEqual([good])
+            expect(Object.keys(list[0]).sort()).toEqual(
+                ['artist', 'created_at', 'duration_sec', 'end_ms', 'id', 'mood_ids', 'start_ms', 'thumb_url', 'title', 'use_count', 'video_id'])
         }))
     })
 })

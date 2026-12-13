@@ -16,7 +16,7 @@ describe('cleanElement', () => {
     expect(cleanElement(e)).toEqual(e)
   })
   // F-NEW-18 (P3): NaN ผ่าน clamp ออกมาเป็น NaN แล้ว serialize เป็น "NaN" ที่ parse กลับไม่ได้ — ทางเข้า parseBg กัน NaN ด้วย regex แต่ editor ฝั่ง client เรียก cleanElement ตรง
-  it.fails('UT-BG-03: NaN input is clamped to a finite number', () => {
+  it('UT-BG-03: NaN input is clamped to a finite number', () => {
     expect(Number.isFinite(cleanElement(el({ x: NaN })).x)).toBe(true)
   })
 })
@@ -65,7 +65,7 @@ describe('presets', () => {
     for (const s of BG_STARTS) expect(s.items.length, s.id).toBeLessThanOrEqual(MAX_BG_ELEMENTS)
   })
   // F-NEW-19 (P3): preset 'spotlight' มี glow y:104 แต่ cleanElement บีบเป็น 100 → ตำแหน่งที่ออกแบบไว้ไม่เคยถูกใช้จริง (แก้ค่าใน BG_STARTS เป็น 100 หรือขยายช่วง y)
-  it.fails('UT-BG-21b: every preset value is already within clamp range', () => {
+  it('UT-BG-21b: every preset value is already within clamp range', () => {
     for (const s of BG_STARTS) expect(s.items.map(cleanElement), s.id).toEqual(s.items)
   })
   it('UT-BG-22: BG_NEW has a clean entry for each type with matching t', () => {

@@ -141,7 +141,7 @@ describe('GET /api/article-card/[slug]', () => {
         h.link.mockResolvedValue({ query: 'layout=quote', sig: null })
         expect((await get('s', '?c=ok')).status).toBe(422); expect(h.render).toHaveBeenCalledTimes(1)
     })
-    it.fails('IT-ACARD-12b an error code the route does not know is still an error status (today ERR[...] is undefined -> HTTP 200 with the code as body)', async () => {
+    it('IT-ACARD-12b an error code the route does not know is still an error status (today ERR[...] is undefined -> HTTP 200 with the code as body)', async () => {
         h.render.mockResolvedValue({ error: 'weird' })
         expect((await get('s')).status).toBeGreaterThanOrEqual(400)
     })
@@ -177,5 +177,14 @@ describe('GET /api/article-card/[slug]', () => {
     })
 
     // F-B5-06: the DB lookup (?c=) and the entitlement lookup run before the rate limiter
-    it.todo('IT-ACARD-15 (spec needed) anonymous ?c= lookups are rate limited too (today only the render is)')
+    it('IT-ACARD-15 ?c= is rate limited before the DB lookup, and charged once', async () => {
+        h.rate.mockResolvedValue(9)
+        const r = await get('s', '?c=any')
+        expect(r.status).toBe(429); expect(r.headers.get('retry-after')).toBe('9')
+        expect(h.link).not.toHaveBeenCalled(); expect(h.render).not.toHaveBeenCalled()
+        h.rate.mockReset(); h.rate.mockResolvedValue(null)
+        h.link.mockResolvedValue({ query: 'kind=og', sig: null })
+        await get('s', '?c=ok')
+        expect(h.rate).toHaveBeenCalledTimes(1); expect(h.rate).toHaveBeenCalledWith('og')
+    })
 })

@@ -66,7 +66,7 @@ describe('getSession', () => {
     })
 
     // GAP F-10: a soft-deleted user is not filtered out here. RLS may or may not hide the row.
-    it.fails('UT-SESS-08 excludes soft-deleted users from the profile query', async () => {
+    it('UT-SESS-08 excludes soft-deleted users from the profile query', async () => {
         sb.setUser(USER)
         sb.on('from:users', { data: ROW })
         await getSession()

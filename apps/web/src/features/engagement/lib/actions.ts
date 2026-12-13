@@ -2,13 +2,14 @@
 
 import { createClient } from '@/lib/supabase/server'
 
-export type EngageCode = 'login' | 'not_found' | 'rate_limited' | 'self' | 'error'
+// 'disabled' = ฟีเจอร์ถูกปิดชั่วคราว/ยังไม่เปิด (feature_status) UI แสดง statusCopy(locale).error
+export type EngageCode = 'login' | 'not_found' | 'rate_limited' | 'self' | 'disabled' | 'error'
 export type EngageResult =
   | { ok: true; on: boolean; count: number }
   | { ok: false; code: EngageCode }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const CODES: readonly EngageCode[] = ['login', 'not_found', 'rate_limited', 'self', 'error']
+const CODES: readonly EngageCode[] = ['login', 'not_found', 'rate_limited', 'self', 'disabled', 'error']
 
 // แปลงผลจาก RPC (jsonb) เป็น EngageResult อย่างปลอดภัย: รูปแบบไม่ตรง = error
 function parse(data: unknown): EngageResult {
@@ -34,9 +35,14 @@ async function call(
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return { ok: false, code: 'login' }
     const { data, error } = await supabase.rpc(fn, args)
-    if (error) return { ok: false, code: 'error' }
+    if (error) {
+      if (/feature_disabled:/.test(error.message)) return { ok: false, code: 'disabled' } // ปิดชั่วคราวโดยตั้งใจ ไม่ใช่ข้อผิดพลาด
+      console.error('[engage]', fn, error)
+      return { ok: false, code: 'error' }
+    }
     return parse(data)
-  } catch {
+  } catch (e) {
+    console.error('[engage]', fn, e)
     return { ok: false, code: 'error' }
   }
 }

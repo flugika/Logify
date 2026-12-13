@@ -13,9 +13,8 @@ import * as articles from '@/features/articles/lib/queries'
 import * as music from '@/features/music/lib/queries'
 import * as books from '@/features/books/lib/queries'
 import * as profile from '@/features/profile/lib/queries'
-import * as auth from '@/features/auth/lib/queries'
 
-const sources = { taxonomy, articles, music, books, profile, auth } as Record<string, Record<string, unknown>>
+const sources = { taxonomy, articles, music, books, profile } as Record<string, Record<string, unknown>>
 
 describe('@/lib/data barrel', () => {
     it.each(Object.keys(sources))('UT-DATA-01 re-exports every runtime export of %s unchanged', (name) => {

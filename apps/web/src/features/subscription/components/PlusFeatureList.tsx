@@ -1,11 +1,16 @@
 import { FEATURES, type FeatureKey } from '@/lib/entitlements/catalog'
 import type { Entitlements } from '@/lib/entitlements'
+import type { StatusMap } from '@/lib/feature-status/catalog'
+import { shortLabel } from '@/lib/feature-status/copy'
 import { featureCopy, uiCopy } from '@/lib/i18n/billing/entitlements'
 import { getT, type Locale } from '@/lib/i18n'
 import { FEATURE_GROUPS, FEATURE_ICON, type Cell, type PlanMatrix } from '../lib/plus-features'
 import { PlusIcon } from './PlusIcons'
 
-type Mode = { kind: 'compare'; matrix: PlanMatrix } | { kind: 'status'; ent: Entitlements }
+/** status = key ที่ coming_soon / off จาก feature_status (แสดงป้ายแทนค่า ไม่โชว์ว่า "ได้" ของที่ยังไม่มี) */
+type Mode =
+  | { kind: 'compare'; matrix: PlanMatrix; status?: StatusMap }
+  | { kind: 'status'; ent: Entitlements; status?: StatusMap }
 type UI = ReturnType<typeof uiCopy>
 
 /** โหมดเทียบ: ช่องค่าของคอลัมน์หนึ่ง (✓ / ตัวเลข / ∞ / −) พร้อมข้อความสำหรับโปรแกรมอ่านจอ */
@@ -56,6 +61,7 @@ function Status({ k, ent, ui }: { k: FeatureKey; ent: Entitlements; ui: UI }) {
 export function FeatureGroups({ locale, mode }: { locale: Locale; mode: Mode }) {
   const ui = uiCopy(locale)
   const t = getT(locale).billing
+  const st = mode.status ?? {}
 
   return (
     <div className="space-y-5">
@@ -81,6 +87,7 @@ export function FeatureGroups({ locale, mode }: { locale: Locale; mode: Mode }) 
               {g.keys.map((k) => {
                 const c = featureCopy(locale, k)
                 const entry = mode.kind === 'compare' ? mode.matrix[k] : undefined
+                const s = st[k]
                 return (
                   <li key={k} className="plus-row">
                     <span className="plus-ico"><PlusIcon name={FEATURE_ICON[k]} size={18} /></span>
@@ -89,7 +96,9 @@ export function FeatureGroups({ locale, mode }: { locale: Locale; mode: Mode }) 
                       <p className="mt-0.5 text-xs leading-snug text-text/70">{c.blurb}</p>
                     </div>
                     <div className="plus-vals">
-                      {mode.kind === 'status' ? (
+                      {s ? (
+                        <span className="plus-stat plus-stat-off">{shortLabel(locale, s)}</span>
+                      ) : mode.kind === 'status' ? (
                         <Status k={k} ent={mode.ent} ui={ui} />
                       ) : entry ? (
                         <>

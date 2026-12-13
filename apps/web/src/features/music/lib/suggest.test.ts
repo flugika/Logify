@@ -146,7 +146,7 @@ describe('submitSuggestion', () => {
     it('IT-SUG-15 a client-supplied non-string url cannot crash the action', async () => {
         for (const url of [null, undefined, 123, {}, ['a']]) await expect(sub({ url })).resolves.toMatchObject({ ok: false })
     })
-    it.fails('IT-SUG-16 an absurdly long url is rejected before parsing (no length cap today)', async () => {
+    it('IT-SUG-16 an absurdly long url is rejected before parsing (no length cap today)', async () => {
         await sub({ url: `${URL_OK}&x=${'a'.repeat(100_000)}` })
         expect(h.meta).not.toHaveBeenCalled()
     })

@@ -45,7 +45,7 @@ describe('notifyUser', () => {
         expect(sb.client.rpc).not.toHaveBeenCalled()
     })
     // F-B6-01: supabase-js reports failures as { error }, not as an exception, so the try/catch never sees them
-    it.fails('IT-NOTIF-05 an RPC error result (e.g. permission denied after a grant change) is logged', async () => {
+    it('IT-NOTIF-05 an RPC error result (e.g. permission denied after a grant change) is logged', async () => {
         sb.on('rpc:notify_svc', { error: { message: 'permission denied for function notify_svc', code: '42501' } })
         await notifyUser(T, { to: 'u1', group: 'g' })
         expect(console.error).toHaveBeenCalled()

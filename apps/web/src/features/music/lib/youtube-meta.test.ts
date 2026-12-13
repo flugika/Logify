@@ -10,20 +10,21 @@ const item = (o: Record<string, unknown> = {}) => ({
 })
 const withKey = () => vi.stubEnv('YOUTUBE_API_KEY', 'k123')
 const noKey = () => vi.stubEnv('YOUTUBE_API_KEY', '')
+const init = { cache: 'no-store', signal: expect.any(AbortSignal) }
 
 beforeEach(() => { fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock) })
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks() })
 
 describe('fetchYouTubeMeta: Data API (key present)', () => {
     beforeEach(withKey)
-    it('UT-YTM-01 calls videos.list with part + id + key, never cached', async () => {
+    it('UT-YTM-01 calls videos.list with part + id + key, never cached, with a timeout', async () => {
         fetchMock.mockResolvedValue(json({ items: [item()] }))
         await fetchYouTubeMeta('abc123')
-        const [url, init] = fetchMock.mock.calls[0]
+        const [url, opts] = fetchMock.mock.calls[0]
         const u = new URL(String(url))
         expect(u.origin + u.pathname).toBe('https://www.googleapis.com/youtube/v3/videos')
         expect(Object.fromEntries(u.searchParams)).toEqual({ part: 'snippet,contentDetails,status', id: 'abc123', key: 'k123' })
-        expect(init).toEqual({ cache: 'no-store' })
+        expect(opts).toEqual(init)
     })
     it('UT-YTM-02 maps title / artist (" - Topic" stripped) / thumbnail (medium first) / duration / embeddable', async () => {
         fetchMock.mockResolvedValue(json({ items: [item()] }))
@@ -62,14 +63,21 @@ describe('fetchYouTubeMeta: Data API (key present)', () => {
         fetchMock.mockResolvedValueOnce(json({ items: [] })); expect(await fetchYouTubeMeta('x')).toBeNull()
         fetchMock.mockResolvedValueOnce(json({})); expect(await fetchYouTubeMeta('x')).toBeNull()
     })
+    it('UT-YTM-12 network error / timeout -> null, and the API key is not logged', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => { })
+        fetchMock.mockRejectedValue(new DOMException('request with key=k123 timed out', 'TimeoutError'))
+        expect(await fetchYouTubeMeta('x')).toBeNull()
+        expect(log).toHaveBeenCalledWith('[youtube-meta]', expect.any(String))
+        expect(JSON.stringify(log.mock.calls)).not.toContain('k123')
+    })
 })
 
 describe('fetchYouTubeMeta: oEmbed fallback (no key)', () => {
     beforeEach(noKey)
-    it('UT-YTM-08 asks oEmbed for the watch URL (URL-encoded), never cached', async () => {
+    it('UT-YTM-08 asks oEmbed for the watch URL (URL-encoded), never cached, with a timeout', async () => {
         fetchMock.mockResolvedValue(json({ title: 't' }))
         await fetchYouTubeMeta('abc123')
-        expect(fetchMock).toHaveBeenCalledWith('https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dabc123', { cache: 'no-store' })
+        expect(fetchMock).toHaveBeenCalledWith('https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dabc123', init)
     })
     it('UT-YTM-09 maps title / author / thumbnail; duration and embeddable are unknown (null)', async () => {
         fetchMock.mockResolvedValue(json({ title: 'Song', author_name: 'Chan', thumbnail_url: 'https://t/x.jpg' }))

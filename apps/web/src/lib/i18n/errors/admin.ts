@@ -1,0 +1,118 @@
+import type { Locale } from '@/lib/i18n'
+
+export const errorsAdminDict = {
+    th: {
+        viewLabel: 'มุมมอง', viewMessages: 'ข้อความผู้ใช้', viewErrors: 'Monitor',
+        title: 'ศูนย์ตรวจสอบระบบ', subtitle: 'ดู error แบบสด จัดกลุ่มตามต้นเหตุ และสรุป API ว่าตัวไหนช้าหรือพัง',
+        tabs: 'สถานะ error', tabOpen: 'ที่ยังเปิด', tabResolved: 'แก้แล้ว', tabIgnored: 'ละเว้น',
+        statOpen: 'กลุ่มที่เปิดอยู่', statNew: 'ยังไม่รับทราบ', statReopened: 'เกิดซ้ำหลังแก้', statToday: 'เหตุการณ์วันนี้',
+        search: 'ค้นหาข้อความ error หรือหน้า', clearSearch: 'ล้างคำค้นหา',
+        filterKind: 'กรองตามที่มา', all: 'ทั้งหมด', sortLabel: 'เรียงตาม', sortRecent: 'ล่าสุด', sortFreq: 'เกิดบ่อยสุด',
+        kinds: { server: 'เซิร์ฟเวอร์', client: 'เบราว์เซอร์', action: 'Server action', api: 'API' } as Record<string, string>,
+        kindHelp: {
+            server: 'พังตอนเซิร์ฟเวอร์สร้างหน้า', client: 'พังในเบราว์เซอร์ของผู้ใช้',
+            action: 'พังใน server action (ปุ่ม/ฟอร์ม)', api: 'พังใน API route',
+        } as Record<string, string>,
+        status: { new: 'ใหม่', ack: 'รับทราบ', resolved: 'แก้แล้ว', ignored: 'ละเว้น' } as Record<string, string>,
+        statusHelp: {
+            new: 'ยังไม่มีใครรับทราบ', ack: 'ทีมรู้แล้ว กำลังตามอยู่',
+            resolved: 'แก้แล้ว ถ้าเกิดซ้ำจะเปิดใหม่เอง', ignored: 'ไม่แก้ ไม่เปิดใหม่และไม่แจ้งเตือน',
+        } as Record<string, string>,
+        live: 'เพิ่งเกิดใน 1 ชั่วโมงนี้', reopened: 'เกิดซ้ำหลังแก้แล้ว',
+        times: (n: number) => `${n.toLocaleString('th-TH')} ครั้ง`, unit: (_n: number) => 'ครั้งที่เกิดขึ้น',
+        firstSeen: 'พบครั้งแรก', lastSeen: 'ล่าสุด', release: 'เวอร์ชัน', page: 'หน้า',
+        sparkLabel: (n: number) => `14 วันที่ผ่านมา รวม ${n.toLocaleString('th-TH')} ครั้ง`, sparkTitle: '14 วันล่าสุด (UTC)',
+        shown: (n: number) => `แสดง ${n} กลุ่ม`,
+        messageTitle: 'ข้อความ error', stackTitle: 'Stack trace', noStack: 'ไม่มี stack trace',
+        copy: 'คัดลอก', copied: 'คัดลอกแล้ว', copyFail: 'คัดลอกไม่ได้', copyReport: 'คัดลอกเป็นรายงาน', copyReportHelp: 'ได้ markdown พร้อมวางลง GitHub issue หรือ Discord (ไม่มีข้อมูลผู้ใช้)',
+        occTitle: 'ครั้งล่าสุด', occNote: 'เก็บไว้ 20 ครั้งล่าสุด และลบเองหลัง 30 วัน', noOcc: 'ยังไม่มีข้อมูล',
+        visitor: 'ผู้เยี่ยมชม', openProfile: 'ดูโปรไฟล์',
+        ctx: { source: 'จุดที่จับได้', digest: 'Digest', route: 'Route', routeType: 'ประเภท', renderSource: 'ขั้นตอน', method: 'Method', viewport: 'ขนาดหน้าจอ', theme: 'ธีม', where: 'ตำแหน่ง' } as Record<string, string>,
+        ua: 'เบราว์เซอร์',
+        privacy: 'ข้อมูลถูกกรอง token, อีเมล และ query string ก่อนบันทึก ไม่เก็บ IP',
+        loading: 'กำลังโหลด…', loadFail: 'โหลดรายละเอียดไม่สำเร็จ', retry: 'ลองใหม่',
+        actionsTitle: 'จัดการกลุ่มนี้',
+        ack: 'รับทราบ', resolve: 'แก้แล้ว', ignore: 'ละเว้น', reopen: 'เปิดใหม่',
+        noteTitle: 'บันทึกภายในทีม', notePh: 'เช่น สาเหตุที่เจอ หรือ commit ที่แก้', addNote: 'เพิ่มบันทึก',
+        timelineTitle: 'ประวัติ', system: 'ระบบ',
+        ev: {
+            status: (w: string, a: string, b: string) => `${w} เปลี่ยนสถานะ ${a} → ${b}`,
+            note: (w: string) => `${w} เพิ่มบันทึก`,
+            reopen: 'เกิดซ้ำหลังแก้แล้ว ระบบเปิดใหม่ให้',
+        },
+        del: 'ลบกลุ่มนี้', delTitle: 'ลบกลุ่ม error นี้ถาวร?',
+        delDesc: 'ประวัติและกราฟของกลุ่มจะหายไป กู้คืนไม่ได้ ถ้าเกิดซ้ำจะนับเป็นกลุ่มใหม่ การลบถูกบันทึกในประวัติทีมงาน',
+        delNotePh: 'เหตุผลที่ลบ (อย่างน้อย 3 ตัวอักษร)', delConfirm: 'ลบถาวร', cancel: 'ยกเลิก',
+        saved: 'อัปเดตแล้ว', deleted: 'ลบแล้ว',
+        errors: {
+            forbidden: 'ไม่มีสิทธิ์ทำรายการนี้ (เฉพาะแอดมิน)', not_found: 'ไม่พบกลุ่มนี้แล้ว', bad_status: 'สถานะไม่ถูกต้อง',
+            note_required: 'กรอกข้อความก่อน', failed: 'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง',
+        } as Record<string, string>,
+        emptyOpen: 'ตอนนี้ไม่มี error ค้าง', emptyOpenSub: 'error ใหม่จะขึ้นที่นี่ และแจ้งเตือนทีมงานอัตโนมัติ',
+        emptyOther: 'ไม่มีรายการ', emptyFilter: 'ไม่พบรายการที่ตรงกับตัวกรอง',
+        pick: 'เลือกกลุ่มจากรายการเพื่อดูรายละเอียด', pickSub: 'ที่ยังเปิดและเกิดล่าสุดอยู่บนสุด', shortcutHint: 'J/K เลื่อน · / ค้นหา',
+        back: 'กลับไปที่รายการ', listLabel: 'กลุ่ม error',
+    },
+    en: {
+        viewLabel: 'View', viewMessages: 'User messages', viewErrors: 'Monitor',
+        title: 'System monitor', subtitle: 'Watch errors live, grouped by cause, plus an API summary of what is slow or failing.',
+        tabs: 'Error status', tabOpen: 'Open', tabResolved: 'Resolved', tabIgnored: 'Ignored',
+        statOpen: 'Open groups', statNew: 'Not acknowledged', statReopened: 'Back after fix', statToday: 'Events today',
+        search: 'Search error message or page', clearSearch: 'Clear search',
+        filterKind: 'Filter by source', all: 'All', sortLabel: 'Sort by', sortRecent: 'Latest', sortFreq: 'Most frequent',
+        kinds: { server: 'Server', client: 'Browser', action: 'Server action', api: 'API' } as Record<string, string>,
+        kindHelp: {
+            server: 'Failed while the server built a page', client: 'Failed in the user’s browser',
+            action: 'Failed in a server action (button or form)', api: 'Failed in an API route',
+        } as Record<string, string>,
+        status: { new: 'New', ack: 'Acknowledged', resolved: 'Resolved', ignored: 'Ignored' } as Record<string, string>,
+        statusHelp: {
+            new: 'Nobody has acknowledged it', ack: 'The team knows and is on it',
+            resolved: 'Fixed. Reopens by itself if it happens again', ignored: 'Won’t fix. Never reopens or notifies',
+        } as Record<string, string>,
+        live: 'Happened in the last hour', reopened: 'Came back after being fixed',
+        times: (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'event' : 'events'}`, unit: (n: number) => (n === 1 ? 'event so far' : 'events so far'),
+        firstSeen: 'First seen', lastSeen: 'Last seen', release: 'Release', page: 'Page',
+        sparkLabel: (n: number) => `Last 14 days, ${n.toLocaleString('en-US')} ${n === 1 ? 'event' : 'events'} in total`, sparkTitle: 'Last 14 days (UTC)',
+        shown: (n: number) => `${n} ${n === 1 ? 'group' : 'groups'}`,
+        messageTitle: 'Error message', stackTitle: 'Stack trace', noStack: 'No stack trace',
+        copy: 'Copy', copied: 'Copied', copyFail: 'Couldn’t copy', copyReport: 'Copy as report', copyReportHelp: 'Markdown ready to paste into a GitHub issue or Discord (no user data)',
+        occTitle: 'Latest events', occNote: 'Keeps the latest 20 and deletes itself after 30 days', noOcc: 'No data yet',
+        visitor: 'Visitor', openProfile: 'View profile',
+        ctx: { source: 'Caught by', digest: 'Digest', route: 'Route', routeType: 'Type', renderSource: 'Phase', method: 'Method', viewport: 'Viewport', theme: 'Theme', where: 'Where' } as Record<string, string>,
+        ua: 'Browser',
+        privacy: 'Tokens, emails and query strings are removed before saving. IP addresses are not stored.',
+        loading: 'Loading…', loadFail: 'Couldn’t load the details', retry: 'Try again',
+        actionsTitle: 'Manage this group',
+        ack: 'Acknowledge', resolve: 'Mark resolved', ignore: 'Ignore', reopen: 'Reopen',
+        noteTitle: 'Internal notes', notePh: 'e.g. the cause you found or the commit that fixes it', addNote: 'Add note',
+        timelineTitle: 'History', system: 'System',
+        ev: {
+            status: (w: string, a: string, b: string) => `${w} changed status ${a} → ${b}`,
+            note: (w: string) => `${w} added a note`,
+            reopen: 'Happened again after the fix, so it was reopened',
+        },
+        del: 'Delete this group', delTitle: 'Delete this error group for good?',
+        delDesc: 'Its history and chart are removed and can’t be restored. If it happens again it starts a new group. The deletion is recorded in the staff log.',
+        delNotePh: 'Reason (at least 3 characters)', delConfirm: 'Delete permanently', cancel: 'Cancel',
+        saved: 'Updated', deleted: 'Deleted',
+        errors: {
+            forbidden: 'You are not allowed to do this (admins only)', not_found: 'This group no longer exists', bad_status: 'Invalid status',
+            note_required: 'Write something first', failed: 'Something went wrong. Try again.',
+        } as Record<string, string>,
+        emptyOpen: 'No open errors right now', emptyOpenSub: 'New errors show up here and notify the team automatically.',
+        emptyOther: 'Nothing here', emptyFilter: 'No items match this filter',
+        pick: 'Pick a group to see its details', pickSub: 'Open and most recent are on top', shortcutHint: 'J/K move · / search',
+        back: 'Back to list', listLabel: 'Error groups',
+    },
+} as const
+
+export type ErrorsAdminT = (typeof errorsAdminDict)[Locale]
+export const getErrorsAdminDict = (l: Locale): ErrorsAdminT => errorsAdminDict[l]
+
+/** หน้า error.tsx ที่ผู้ใช้เห็น */
+export const errorPageDict = {
+    th: { title: 'มีบางอย่างผิดพลาด', body: 'ระบบบันทึกเรื่องนี้ให้ทีมงานแล้ว ลองโหลดใหม่อีกครั้งได้เลย', retry: 'ลองอีกครั้ง', home: 'กลับหน้าแรก', ref: 'รหัสอ้างอิง (แจ้งทีมงานได้)' },
+    en: { title: 'Something went wrong', body: 'The team has been told. You can try loading it again.', retry: 'Try again', home: 'Back to home', ref: 'Reference code (share it with support)' },
+} as const
+export const getErrorPageDict = (l: Locale) => errorPageDict[l]

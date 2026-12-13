@@ -5,9 +5,11 @@ import { getCurrentUserId } from '@/lib/auth/session'
 import { getArticle } from '@/lib/data'
 import { anyPlus, ogQuery, parseOptions, plusUsed, styleFromQuery, styleQuery } from './share-options'
 import { featureFromDbError } from '@/lib/entitlements'
+import { disabledKeyFromDbError } from '@/lib/feature-status/catalog'
 import { getShareEntitlements } from './share-entitlement'
 import { signCard } from './share-sign'
 import { actorKey, rateHit } from './share-actor'
+import { safeSlice } from '@/lib/safe-cut'
 
 export type ShareAction = 'link' | 'card_share' | 'download'
 const ACTIONS: ReadonlySet<string> = new Set(['link', 'card_share', 'download'])
@@ -39,8 +41,9 @@ export async function trackShare(
 /**
  * สร้างลิงก์สั้นที่จำท่อนที่เลือก (?c=xxxxxxxx) ใช้ตอนกดคัดลอกลิงก์
  * ตัวเลือก/ช่วงเดิมได้ลิงก์เดิม; พื้นหลังสีเอง (Plus): ออกลายเซ็นให้เฉพาะผู้มีสิทธิ์ ไม่มีลายเซ็น = รูปพรีวิวใช้พื้น mood แทน
+ * disabled = สวิตช์ share.link ถูกปิด (feature_status) UI แสดงข้อความ "ปิดปรับปรุงชั่วคราว"
  */
-export async function createShareLink(slug: string, query: string): Promise<{ code: string | null; limited?: boolean }> {
+export async function createShareLink(slug: string, query: string): Promise<{ code: string | null; limited?: boolean; disabled?: boolean }> {
     if (typeof slug !== 'string' || typeof query !== 'string' || query.length > 900) return { code: null }
     if (await rateHit('link')) return { code: null, limited: true }
     const a = await getArticle(slug)
@@ -54,7 +57,11 @@ export async function createShareLink(slug: string, query: string): Promise<{ co
     const { data, error } = await createAdminClient().rpc('create_share_link_svc', {
         p_user: await getCurrentUserId(), p_article_id: a.id, p_query: ogQuery(o), p_actor: await actorKey(), p_sig: sig,
     })
-    if (error) { console.error('[createShareLink]', error.message); return { code: null } }
+    if (error) {
+        if (disabledKeyFromDbError(error.message)) return { code: null, disabled: true }
+        console.error('[createShareLink]', error.message)
+        return { code: null }
+    }
     return { code: typeof data === 'string' ? data : null }
 }
 
@@ -87,7 +94,7 @@ export async function listSharePresets(): Promise<SharePreset[]> {
 
 /** บันทึกเฉพาะ "สไตล์" (ไม่รวมท่อนที่เลือก) — query ถูกล้างผ่าน parseOptions ก่อนเก็บเสมอ */
 export async function saveSharePreset(name: string, query: string): Promise<PresetResult> {
-    const label = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').slice(0, 24) : ''
+    const label = typeof name === 'string' ? safeSlice(name.trim().replace(/\s+/g, ' '), 24) : ''
     if (!label || typeof query !== 'string' || query.length > 900) return { ok: false, error: 'invalid' }
     if (!(await getCurrentUserId())) return { ok: false, error: 'auth' }
     if (!(await getShareEntitlements()).presets) return { ok: false, error: 'plus' }

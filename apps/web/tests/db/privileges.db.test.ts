@@ -1,4 +1,4 @@
-// Place at apps/web/tests/db/privileges.db.test.ts  (not yet run against a real DB)  P0
+// Place at apps/web/tests/db/privileges.db.test.ts  P0
 //
 // How to run:
 //   cd apps/web && pnpm add -D pg @types/pg

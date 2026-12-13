@@ -1,4 +1,4 @@
-'use server'
+import 'server-only'
 
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentUserId } from '@/lib/auth/session'
@@ -11,6 +11,8 @@ import { User } from '../types'
 const PROFILE_COLS = `id, username, pen_name, tagline, bio, avatar_path, cover_path, follower_count, following_count, links, facebook_url, instagram_url, x_url, website_url, theme_clip_id, ${USER_THEME_CLIP_EMBED}`
 const BUCKET = 'profile-images'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+// ต้องมีอักขระที่มองเห็นอย่างน้อย 1 ตัว (ไม่ใช่ช่องว่าง/zero-width/control ล้วน)
+const HAS_VISIBLE_CHAR = /[^\p{Z}\p{Cc}\p{Cf}]/u
 const THEME_CLIP_LIMIT = 200 // ตัวเลือกใน settings: จำกัดจำนวน ไม่ดึงทั้งตาราง (ถ้าคลังโตเกิน ให้ย้ายไปค้นฝั่ง server)
 
 export type MyProfile = User & { id: string }
@@ -31,7 +33,7 @@ const isHttpUrl = (v: string) => {
 const isOwnImage = (v: string | null | undefined, uid: string) => {
     if (v === undefined || v === null) return true
     const base = process.env.NEXT_PUBLIC_SUPABASE_URL
-    return !!base && v.startsWith(`${base}/storage/v1/object/public/${BUCKET}/${uid}/`)
+    return !!base && v.startsWith(`${base}/storage/v1/object/public/${BUCKET}/${uid}/`) && !/\.\.|%2e|\\/i.test(v)
 }
 
 // ห้ามเชื่อค่าจาก client: clip ต้องมีอยู่จริงและเลือกได้ (active + track อนุมัติ/ฝังได้/พร้อมใช้)
@@ -56,7 +58,7 @@ export async function updateProfile(form: ProfileForm, img?: ImagePaths): Promis
     const n = normalize(form)
 
     const valid =
-        n.penName.length > 0 && n.penName.length <= 40 &&
+        n.penName.length > 0 && n.penName.length <= 40 && HAS_VISIBLE_CHAR.test(n.penName) &&
         n.tagline.length <= TAGLINE_MAX &&
         n.bio.length <= 500 &&
         [n.facebook, n.instagram, n.x, n.website].every(isHttpUrl)
@@ -119,7 +121,7 @@ export async function sendReauthCode(): Promise<ActionResult> {
 
 export async function changePassword(newPassword: string, nonce?: string): Promise<ActionResult> {
     if (typeof newPassword !== 'string' || newPassword.length < MIN_PASSWORD) return { ok: false, error: 'password_too_short' }
-    if (newPassword.length > 72) return { ok: false, error: 'invalid_input' } // bcrypt ตัดที่ 72 ไบต์
+    if (Buffer.byteLength(newPassword, 'utf8') > 72) return { ok: false, error: 'invalid_input' } // bcrypt จำกัด 72 ไบต์
     if (!(await getCurrentUserId())) return { ok: false, error: 'unauthenticated' }
 
     const sb = await createClient()

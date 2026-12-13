@@ -53,11 +53,13 @@ export function useNotifications(o: { userId: string; initialUnread?: number; pa
   }, [items, loading, fetchPage])
 
   const markRead = useCallback(async (id: string) => {
-    let was = false
-    setItems((cur) => cur.map((n) => (n.id === id && !n.read ? ((was = true), { ...n, read: true }) : n)))
-    if (was) setUnread((u) => Math.max(0, u - 1))
+    const target = items.find((n) => n.id === id)
+    if (target && !target.read) {
+      setItems((cur) => cur.map((n) => (n.id === id ? { ...n, read: true } : n)))
+      setUnread((u) => Math.max(0, u - 1))
+    }
     await createClient().rpc('notif_mark_read', { p_ids: [id] })
-  }, [])
+  }, [items])
 
   const markAll = useCallback(async () => {
     setItems((cur) => cur.map((n) => ({ ...n, read: true })))

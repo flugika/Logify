@@ -59,7 +59,7 @@ export const NOTIF_TYPES = Object.keys(NOTIF_REGISTRY) as NotifType[]
 /** Staff queues (live counts, no per-user rows). */
 export type StaffKind =
   | 'music_pending' | 'reports_open' | 'support_new' | 'articles_review'
-  | 'payments_attention' | 'music_unavailable'
+  | 'payments_attention' | 'music_unavailable' | 'errors_new'
 
 export type StaffDef = { kind: StaffKind; admin: boolean; tone: Tone; href: ((l: Locale) => string) | null }
 
@@ -71,6 +71,8 @@ export const STAFF_QUEUES: StaffDef[] = [
   // { kind: 'articles_review', admin: false, tone: 'warning', href: null },
   // { kind: 'payments_attention', admin: true, tone: 'danger', href: null },
   { kind: 'music_unavailable', admin: true, tone: 'warning', href: (l) => `/${l}/admin/music` },
+  // error กลุ่มใหม่ (admin เท่านั้น): เปิดหน้า support ที่แท็บ Errors
+  { kind: 'errors_new', admin: true, tone: 'danger', href: (l) => `/${l}/admin/support?v=errors` },
 ]
 
 export type StaffCounts = Partial<Record<StaffKind, number>>

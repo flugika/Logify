@@ -29,13 +29,17 @@ describe('parseYouTubeId', () => {
         `https://vimeo.com/${ID}`,
     ])('UT-YT-02 rejects %j', (url) => { expect(parseYouTubeId(url)).toBeNull() })
 
-    it.fails('UT-YT-03 (F-25) rejects look-alike hosts such as evilyoutube.com (endsWith without a dot boundary)', () => {
+    it('UT-YT-03 (F-25) rejects look-alike hosts such as evilyoutube.com (endsWith without a dot boundary)', () => {
         expect(parseYouTubeId(`https://evilyoutube.com/watch?v=${ID}`)).toBeNull()
     })
-    it.fails('UT-YT-04 (F-26) channel/custom paths whose last segment is 11 word chars are not video ids', () => {
+    it('UT-YT-04 (F-26) channel/custom paths whose last segment is 11 word chars are not video ids', () => {
         expect(parseYouTubeId('https://www.youtube.com/c/abcdefghijk')).toBeNull()
     })
-    it.todo('UT-YT-05 decide whether http:// (non-TLS) links are accepted; DB/UI spec needed')
+    it('UT-YT-05 http:// links are accepted; the embed is always https', () => {
+        const id = parseYouTubeId(`http://www.youtube.com/watch?v=${ID}`)
+        expect(id).toBe(ID)
+        expect(embedUrl(id!, 0, 5000, false)).toMatch(/^https:/)
+    })
 })
 
 describe('embedUrl', () => {

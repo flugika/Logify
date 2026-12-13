@@ -21,7 +21,10 @@ export const MAX_BG_ELEMENTS = 6
 const CODE: Record<BgType, string> = { glow: 'g', orb: 'o', rings: 'r', dots: 'd', stripes: 's', grid: 'l', frame: 'f' }
 const FROM_CODE = Object.fromEntries(Object.entries(CODE).map(([k, v]) => [v, k])) as Record<string, BgType>
 
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, Math.round(v)))
+const clamp = (v: number, a: number, b: number) => {
+    const n = Math.round(v)
+    return Number.isNaN(n) ? a : Math.max(a, Math.min(b, n)) // NaN -> ค่าต่ำสุด ไม่ให้หลุดเป็น "NaN" ใน URL
+}
 
 export function cleanElement(e: BgElement): BgElement {
     return { t: e.t, x: clamp(e.x, 0, 100), y: clamp(e.y, 0, 100), s: clamp(e.s, 5, 150), c: clamp(e.c, 0, 3) as BgSlot, o: clamp(e.o, 5, 100) }
@@ -57,7 +60,7 @@ export const BG_STARTS: { id: string; items: BgElement[] }[] = [
         { t: 'rings', x: 80, y: 24, s: 48, c: 3, o: 11 }, { t: 'glow', x: 20, y: 85, s: 70, c: 2, o: 30 },
     ] },
     { id: 'spotlight', items: [
-        { t: 'glow', x: 50, y: 18, s: 100, c: 0, o: 62 }, { t: 'glow', x: 50, y: 104, s: 80, c: 1, o: 34 },
+        { t: 'glow', x: 50, y: 18, s: 100, c: 0, o: 62 }, { t: 'glow', x: 50, y: 100, s: 80, c: 1, o: 34 },
         { t: 'frame', x: 50, y: 50, s: 92, c: 3, o: 22 },
     ] },
     { id: 'dots', items: [

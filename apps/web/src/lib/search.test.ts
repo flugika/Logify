@@ -23,11 +23,15 @@ describe('readQuery', () => {
     it('UT-SRCH-03 preserves special characters (escaping is caller responsibility)', () => {
         expect(readQuery("%_\\,()'\"<>")).toBe("%_\\,()'\"<>")
     })
-    it.fails('UT-SRCH-04 (F-23) slicing mid-surrogate pair (emoji) must not produce a string that makes encodeURIComponent throw', () => {
+    it('UT-SRCH-04 (F-23) slicing mid-surrogate pair (emoji) must not produce a string that makes encodeURIComponent throw', () => {
         const q = readQuery('a'.repeat(79) + GRIN)
         expect(() => encodeURIComponent(q)).not.toThrow()
     })
-    it.todo('UT-SRCH-05 slicing Thai query mid-consonant+vowel/tone mark (should slice by grapheme like F-04)')
+    it('UT-SRCH-05 never cuts a Thai cluster (consonant + tone mark + vowel)', () => {
+        const q = '\u0e01\u0e19\u0e49\u0e33' // 1 + 3 code units
+        expect(readQuery(q, 3)).toBe('\u0e01')
+        expect(readQuery(q, 4)).toBe(q)
+    })
 })
 
 describe('buildHref', () => {
@@ -43,7 +47,7 @@ describe('buildHref', () => {
         expect(u.searchParams.get('q')).toBe(value)
         expect(u.hash).toBe('')
     })
-    it.fails('UT-SRCH-08 (F-24) base already containing ? should append with & instead of duplicate ?', () => {
+    it('UT-SRCH-08 (F-24) base already containing ? should append with & instead of duplicate ?', () => {
         expect(buildHref('/a?x=1', { q: 'b' })).toBe('/a?x=1&q=b')
     })
 })

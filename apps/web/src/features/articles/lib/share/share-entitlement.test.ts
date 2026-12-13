@@ -52,8 +52,12 @@ describe('getShareEntitlements', () => {
     expect(Object.values(NO_PLUS).every((v) => v === false)).toBe(true)
   })
 
-  // F-NEW-20 (P1): SHARE_PLUS_OPEN เปิดฟีเจอร์เสียเงินทั้งหมดแม้ NODE_ENV=production — ตั้งพลาดบน Vercel = Plus ฟรีทั้งเว็บ และ server action ฝั่ง share ใช้ตัวนี้ตัดสินลายเซ็น
-  it.todo('SEC-SEN-08: SHARE_PLUS_OPEN is ignored when NODE_ENV=production (needs product decision)')
+  it.each(['SHARE_PLUS_OPEN', 'SHARE_CUSTOM_BG_OPEN'])('SEC-SEN-08: %s is ignored in production', async (k) => {
+    vi.stubEnv('NODE_ENV', 'production')
+    process.env[k] = '1'
+    expect(await getShareEntitlements()).toEqual(NO_PLUS)
+    vi.unstubAllEnvs()
+  })
 })
 
 describe('canUseCustomBg', () => {

@@ -61,7 +61,7 @@ describe('POST /api/stripe/webhook — additional cases', () => {
     })
 
     // F-NEW-39: ตั้ง STRIPE_SECRET_KEY ผิด/หาย → ตอบ 400 "invalid signature" โดยไม่มี log เลย (ล่มเงียบ)
-    it.fails('IT-HOOK-27c logs a configuration failure instead of hiding it as a bad signature', async () => {
+    it('IT-HOOK-27c logs a configuration failure instead of hiding it as a bad signature', async () => {
         vi.mocked(getStripe).mockImplementation(() => { throw new Error('missing STRIPE_SECRET_KEY') })
         await post(BODY, sign())
         expect(console.error).toHaveBeenCalled()

@@ -13,11 +13,12 @@ export const getStaffBadges = cache(async (): Promise<Record<string, number>> =>
       sb.rpc('admin_reports_open_count'),
       sb.rpc('admin_support_counts'),
     ])
+    const sup = Number((support.data as { new?: number } | null)?.new ?? 0)
     return {
       reports: typeof reports.data === 'number' ? reports.data : 0,
-      support: Number((support.data as { new?: number } | null)?.new ?? 0),
+      support: Number.isFinite(sup) ? sup : 0,
     }
   } catch {
-    return {}
+    return { reports: 0, support: 0 }
   }
 })

@@ -1,22 +1,18 @@
-// Place at apps/web/src/features/articles/lib/actions.test.ts  (not yet run)  P0/P1
+// Place at apps/web/src/features/articles/lib/actions.test.ts  P0/P1
 // Self-contained: mocks the session, the Supabase server client and next/navigation locally.
 // i18n dictionaries, makeSlug, docToPlainText and MAX_BOOKS_PER_ARTICLE are the real ones.
 //
-// rev 2 (QA review) — changes vs rev 1:
-//   * IT-ART-32  FIXED: the old regex argument was built BEFORE the 2nd saveArticle() ran
-//                (calls('create_article')[1] was undefined -> compared against the 1st slug -> flaky/red).
-//   * IT-ART-13/39 use MAX_BOOKS_PER_ARTICLE instead of a hard-coded 3.
-//   * IT-ART-28  also asserts that every retry draws a NEW slug (otherwise the retry is pointless).
-//   * IT-ART-49..59 NEW: findings F-NEW-01..06 (see docs/test-findings.md), slug shape, books sanitising.
-//   `it.fails` = known bug (test describes the CORRECT behaviour and currently fails on purpose).
-//   When the bug is fixed the test turns red -> remove `.fails`.
+// rev 4 — changes vs rev 3:
+//   * `.fails` removed (bugs fixed in the action): IT-ART-15, IT-ART-54 (x2), IT-ART-56, IT-ART-57.
+//   * NEW IT-ART-63..68: inline filename whitelist, depth limit, report reason surrogate cut,
+//     input caps (moods / bookIds), legacy lang.source null, owned must be === true for drafts too.
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest'
 
 const h = vi.hoisted(() => ({
     uid: vi.fn(),
     rpc: vi.fn(),
     from: vi.fn(),
-    tables: {} as Record<string, { data: unknown }>,
+    tables: {} as Record<string, { data: unknown; error?: { message: string } }>,
     builders: [] as { table: string; eq: ReturnType<typeof vi.fn>; is: ReturnType<typeof vi.fn> }[],
     rpcResult: {} as Record<string, { data?: unknown; error?: { code?: string; message: string } | null }>,
 }))
@@ -24,7 +20,9 @@ const h = vi.hoisted(() => ({
 vi.mock('@/lib/auth/session', () => ({ getCurrentUserId: h.uid }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ from: h.from, rpc: h.rpc }) }))
 vi.mock('next/navigation', () => ({ redirect: (u: string) => { throw new Error(`NEXT_REDIRECT ${u}`) } }))
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }))
 
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { getT } from '@/lib/i18n'
 import { getBooksDict } from '@/lib/i18n/books/books'
 import { MAX_BOOKS_PER_ARTICLE } from '@/features/books/lib/shops'
@@ -36,6 +34,12 @@ const URL_BASE = 'https://test.supabase.co'
 const UID = 'uid-1'
 const SLUG_RE = /^[a-z0-9\u0E00-\u0E7F]+(-[a-z0-9\u0E00-\u0E7F]+)*$/ // DB CHECK on articles.slug (≤ 80)
 const LONE_HIGH_SURROGATE_AT_END = /[\uD800-\uDBFF]$/
+
+// fixed UUIDs (the action rejects anything that is not a UUID)
+const ART = '11111111-1111-4111-8111-111111111111'
+const CLIP = '22222222-2222-4222-8222-222222222222'
+const GHOST_CLIP = '44444444-4444-4444-8444-444444444444'
+const BK = (i: number) => `33333333-3333-4333-8333-${String(i).padStart(12, '0')}`
 
 const doc = (...paras: string[]) => JSON.stringify({
     type: 'doc',
@@ -145,7 +149,7 @@ describe('saveArticle: validation', () => {
         expect(article()).toMatchObject({ status: 'draft', ownership_confirmed_at: null })
     })
     it('IT-ART-13 books: more than the max -> error; duplicates are collapsed first', async () => {
-        const ids = Array.from({ length: MAX_BOOKS_PER_ARTICLE + 1 }, (_, i) => `b${i}`)
+        const ids = Array.from({ length: MAX_BOOKS_PER_ARTICLE + 1 }, (_, i) => BK(i))
         expect(await saveArticle(input({ bookIds: ids }))).toEqual({ ok: false, error: bt.errArticleLimit(MAX_BOOKS_PER_ARTICLE) })
         expect(h.rpc).not.toHaveBeenCalled()
         const dup = ids.slice(0, MAX_BOOKS_PER_ARTICLE).flatMap((x) => [x, x]) // 2x each, still only MAX unique
@@ -158,7 +162,7 @@ describe('saveArticle: validation', () => {
         await saveArticle(input({ moods: ['calm', 'joy', 'calm', 'sad', 'warm'] }))
         expect(calls('create_article')[0][1].p_mood_slugs).toEqual(['calm', 'joy', 'sad'])
     })
-    it.fails('IT-ART-15 (F-31) a title cut at 150 must not end with half of an emoji (lone surrogate is rejected by Postgres)', async () => {
+    it('IT-ART-15 (F-31) a title cut at 150 must not end with half of an emoji (lone surrogate is rejected by Postgres)', async () => {
         await saveArticle(input({ title: 'a'.repeat(149) + '😀' }))
         expect(String(article().title)).not.toMatch(LONE_HIGH_SURROGATE_AT_END)
     })
@@ -210,11 +214,11 @@ describe('saveArticle: cover', () => {
 describe('saveArticle: custom hook', () => {
     const withClip = (o: Partial<SaveInput>) => {
         h.tables.music_clips = { data: { track: { duration_sec: 200 } } }
-        return saveArticle(input({ clipId: 'clip-1', ...o }))
+        return saveArticle(input({ clipId: CLIP, ...o }))
     }
     it('IT-ART-23 valid hook inside the track is stored', async () => {
         await withClip({ hookStartMs: 10_000, hookEndMs: 30_000 })
-        expect(article()).toMatchObject({ music_clip_id: 'clip-1', hook_start_ms: 10_000, hook_end_ms: 30_000 })
+        expect(article()).toMatchObject({ music_clip_id: CLIP, hook_start_ms: 10_000, hook_end_ms: 30_000 })
     })
     it.each([
         ['shorter than 3s', 0, 2_999, false], ['exactly 3s is allowed', 0, 3_000, true], ['exactly 120s is allowed', 0, 120_000, true],
@@ -231,7 +235,7 @@ describe('saveArticle: custom hook', () => {
         expect(article().hook_start_ms).toBeNull()
         expect(h.from).not.toHaveBeenCalled()
         h.rpc.mockClear()
-        await saveArticle(input({ clipId: 'ghost', hookStartMs: 0, hookEndMs: 5_000 })) // no row for the clip
+        await saveArticle(input({ clipId: GHOST_CLIP, hookStartMs: 0, hookEndMs: 5_000 })) // no row for the clip
         expect(article().hook_start_ms).toBeNull()
     })
     it('IT-ART-26 non-numeric hook values are dropped', async () => {
@@ -278,7 +282,7 @@ describe('saveArticle: create', () => {
         expect(await saveArticle(input())).toEqual({ ok: false, error: t[key] })
     })
     it('IT-ART-32 publishing a new article redirects to /<locale>/a/<percent-encoded slug>', async () => {
-        // NB: build every expectation AFTER the action has run (rev 1 built the regex before the 2nd call ran)
+        // NB: build every expectation AFTER the action has run
         const m1 = await redirectOf(saveArticle(input({ mode: 'publish', locale: 'en' })))
         expect(m1).toBe(`NEXT_REDIRECT /en/a/${encodeURIComponent(String(calls('create_article')[0][1].p_article.slug))}`)
 
@@ -291,41 +295,41 @@ describe('saveArticle: create', () => {
 describe('saveArticle: update (IDOR / state)', () => {
     it('IT-ART-33 status lookup is scoped to the author and to non-deleted rows', async () => {
         h.tables.articles = { data: { status: 'draft' } }
-        await saveArticle(input({ id: 'art-9' }))
+        await saveArticle(input({ id: ART }))
         const b = h.builders.find((x) => x.table === 'articles')!
-        expect(b.eq).toHaveBeenCalledWith('id', 'art-9')
+        expect(b.eq).toHaveBeenCalledWith('id', ART)
         expect(b.eq).toHaveBeenCalledWith('author_id', UID)
         expect(b.is).toHaveBeenCalledWith('deleted_at', null)
     })
     it('IT-ART-34 update uses update_article with the id and returns its slug', async () => {
         h.tables.articles = { data: { status: 'draft' } }
-        const r = await saveArticle(input({ id: 'art-9' }))
-        expect(calls('update_article')[0][1]).toMatchObject({ p_id: 'art-9', p_category_slug: 'essay' })
+        const r = await saveArticle(input({ id: ART }))
+        expect(calls('update_article')[0][1]).toMatchObject({ p_id: ART, p_category_slug: 'essay' })
         expect(calls('create_article')).toHaveLength(0)
-        expect(r).toEqual({ ok: true, slug: 'my-slug', id: 'art-9' })
+        expect(r).toEqual({ ok: true, slug: 'my-slug', id: ART })
     })
     it("IT-ART-35 someone else's / missing article: status unknown -> treated as draft, DB (RPC) is the authority", async () => {
         h.tables.articles = { data: null }
         h.rpcResult.update_article = { data: null, error: { code: '42501', message: 'forbidden' } }
-        expect(await saveArticle(input({ id: 'not-mine' }))).toEqual({ ok: false, error: t.errLogin })
+        expect(await saveArticle(input({ id: ART }))).toEqual({ ok: false, error: t.errLogin })
         // NB: the user sees "please log in" for a forbidden/missing article (UX note F-NEW-06)
     })
     it('IT-ART-36 editing a published article keeps it published (even when mode is draft) and re-checks publish rules', async () => {
         h.tables.articles = { data: { status: 'published' } }
-        await saveArticle(input({ id: 'art-9', mode: 'draft' }))
+        await saveArticle(input({ id: ART, mode: 'draft' }))
         expect(article('update_article').status).toBe('published')
         h.rpc.mockClear()
-        expect(await saveArticle(input({ id: 'art-9', mode: 'update', owned: false }))).toEqual({ ok: false, error: t.errOwnership })
-        expect(await saveArticle(input({ id: 'art-9', mode: 'update', moods: [] }))).toEqual({ ok: false, error: t.errMood })
+        expect(await saveArticle(input({ id: ART, mode: 'update', owned: false }))).toEqual({ ok: false, error: t.errOwnership })
+        expect(await saveArticle(input({ id: ART, mode: 'update', moods: [] }))).toEqual({ ok: false, error: t.errMood })
         expect(h.rpc).not.toHaveBeenCalled()
     })
     it('IT-ART-37 updating a live article does not redirect', async () => {
         h.tables.articles = { data: { status: 'published' } }
-        expect((await saveArticle(input({ id: 'art-9', mode: 'publish' }))).ok).toBe(true)
+        expect((await saveArticle(input({ id: ART, mode: 'publish' }))).ok).toBe(true)
     })
     it('IT-ART-38 publishing an existing draft redirects', async () => {
         h.tables.articles = { data: { status: 'draft' } }
-        expect(await redirectOf(saveArticle(input({ id: 'art-9', mode: 'publish' })))).toBe('NEXT_REDIRECT /th/a/my-slug')
+        expect(await redirectOf(saveArticle(input({ id: ART, mode: 'publish' })))).toBe('NEXT_REDIRECT /th/a/my-slug')
     })
 })
 
@@ -334,7 +338,7 @@ describe('saveArticle: attaching books', () => {
         ['book_not_found', bt.errBookMissing], ['too_many_books', bt.errArticleLimit(MAX_BOOKS_PER_ARTICLE)], ['other', t.errSave],
     ])('IT-ART-39 set_article_books error "%s" is mapped', async (message, want) => {
         h.rpcResult.set_article_books = { data: null, error: { message } }
-        expect(await saveArticle(input({ bookIds: ['a'] }))).toEqual({ ok: false, error: want })
+        expect(await saveArticle(input({ bookIds: [BK(1)] }))).toEqual({ ok: false, error: want, id: 'art-1' })
     })
 })
 
@@ -367,25 +371,36 @@ describe('deleteDraft / deleteArticle', () => {
 
 describe('reportArticle', () => {
     it('IT-ART-44 ok', async () => {
-        expect(await reportArticle('a', 1, 'why')).toEqual({ ok: true })
-        expect(calls('report_article')[0][1]).toEqual({ p_article_id: 'a', p_topic_id: 1, p_reason: 'why' })
+        expect(await reportArticle(ART, 1, 'why')).toEqual({ ok: true })
+        expect(calls('report_article')[0][1]).toEqual({ p_article_id: ART, p_topic_id: 1, p_reason: 'why' })
     })
     it('IT-ART-45 missing reason is sent as null', async () => {
-        await reportArticle('a', 1)
+        await reportArticle(ART, 1)
         expect(calls('report_article')[0][1].p_reason).toBeNull()
     })
     it.each(['login', 'not_found', 'own', 'bad_topic', 'rate_limited', 'duplicate'])('IT-ART-46 RPC result "%s" is returned as the code', async (c) => {
         h.rpcResult.report_article = { data: c, error: null }
-        expect(await reportArticle('a', 1)).toEqual({ ok: false, code: c })
+        expect(await reportArticle(ART, 1)).toEqual({ ok: false, code: c })
     })
     it('IT-ART-47 RPC error -> code "error"', async () => {
         h.rpcResult.report_article = { data: null, error: { message: 'x' } }
-        expect(await reportArticle('a', 1)).toEqual({ ok: false, code: 'error' })
+        expect(await reportArticle(ART, 1)).toEqual({ ok: false, code: 'error' })
     })
-    it.todo('IT-ART-48 reportArticle does no input validation or login check in the app: add DB tests (report_article rejects anon, bad topic, own article, duplicates)')
+    it.each([['not a uuid', 'a', 1], ['float topic', ART, 1.5], ['zero topic', ART, 0], ['string topic', ART, '1']])(
+        'IT-ART-48 %s -> rejected before the RPC', async (_n, id, topic) => {
+            expect((await reportArticle(id as string, topic as number)).ok).toBe(false)
+            expect(h.rpc).not.toHaveBeenCalled()
+        })
+    it('IT-ART-48b unknown RPC result -> "error"; long reason is cut to 500', async () => {
+        h.rpcResult.report_article = { data: 'weird', error: null }
+        expect(await reportArticle(ART, 1, 'x'.repeat(10_000))).toEqual({ ok: false, code: 'error' })
+        expect(String(calls('report_article')[0][1].p_reason)).toHaveLength(500)
+    })
+    it('IT-ART-48c createClient/RPC throwing is caught -> code "error"', async () => {
+        h.rpc.mockRejectedValueOnce(new Error('net'))
+        expect(await reportArticle(ART, 1)).toEqual({ ok: false, code: 'error' })
+    })
 })
-
-// ───────────────────────── rev 2: added by QA review ─────────────────────────
 
 describe('saveArticle: slug shape (real makeSlug, must satisfy DB CHECK, ≤ 80)', () => {
     it.each([
@@ -402,63 +417,136 @@ describe('saveArticle: slug shape (real makeSlug, must satisfy DB CHECK, ≤ 80)
 })
 
 describe('saveArticle: books sanitising and partial failure', () => {
-    it('IT-ART-50 bookIds that is not an array / has non-string items is sanitised, never throws', async () => {
+    it('IT-ART-50 bookIds undefined is treated as []; a non-uuid / non-string item rejects the whole input', async () => {
         await saveArticle(input({ bookIds: undefined as never }))
         expect(calls('set_article_books')[0][1].p_book_ids).toEqual([])
         h.rpc.mockClear()
-        await saveArticle(input({ bookIds: ['a', 1, null, 'b'] as never }))
-        expect(calls('set_article_books')[0][1].p_book_ids).toEqual(['a', 'b'])
+        const r = await saveArticle(input({ bookIds: [BK(1), 1, null] as never }))
+        expect(r).toEqual({ ok: false, error: t.errSave })
+        expect(h.rpc).not.toHaveBeenCalled()
     })
     it('IT-ART-51 editing and removing every book sends [] and a null primary book', async () => {
         h.tables.articles = { data: { status: 'draft' } }
-        await saveArticle(input({ id: 'art-9', bookIds: [] }))
+        await saveArticle(input({ id: ART, bookIds: [] }))
         expect(calls('update_article')[0][1].p_book_id).toBeNull()
-        expect(calls('set_article_books')[0][1]).toEqual({ p_article: 'art-9', p_book_ids: [] })
+        expect(calls('set_article_books')[0][1]).toEqual({ p_article: ART, p_book_ids: [] })
     })
-    it('IT-ART-52 (F-NEW-03) set_article_books fails after create: the article IS saved but the error carries no id', async () => {
+    it('IT-ART-52 (F-NEW-03) set_article_books fails after create: the error carries the saved id', async () => {
         h.rpcResult.set_article_books = { data: null, error: { message: 'book_not_found' } }
-        const r = await saveArticle(input({ bookIds: ['a'] }))
-        expect(r).toEqual({ ok: false, error: bt.errBookMissing })
-        expect(calls('create_article')).toHaveLength(1) // already persisted
-        expect(r).not.toHaveProperty('id')              // client cannot switch to update -> the next click creates a 2nd draft
+        expect(await saveArticle(input({ bookIds: [BK(1)] }))).toEqual({ ok: false, error: bt.errBookMissing, id: 'art-1' })
+        expect(calls('create_article')).toHaveLength(1)
     })
-    it.todo('IT-ART-53 (F-NEW-03) decide the contract: return { ok:false, id } on partial failure, or make create+attach atomic in one RPC; then turn IT-ART-52 into the positive test')
 })
 
-describe('saveArticle: known defects (it.fails = describes the CORRECT behaviour)', () => {
-    const inline = (rest: string) => `${URL_BASE}/storage/v1/object/public/article-covers/${UID}/inline/${rest}`
-
-    for (const [label, src] of [
-        ['literal ../', inline('../../other-user/inline/a.png')],
-        ['encoded %2e%2e', inline('%2e%2e/%2e%2e/other-user/inline/a.png')],
-    ] as const) {
-        it.fails(`IT-ART-54 (F-NEW-01) inline image src with ${label} escaping the author's folder is rejected`, async () => {
-            const d = JSON.stringify({ type: 'doc', content: [{ type: 'figure', attrs: { src } }] })
-            expect(await saveArticle(input({ doc: d }))).toEqual({ ok: false, error: t.errImage })
-        })
-    }
-
+describe('saveArticle: malformed client input (F-NEW-02, fixed)', () => {
     for (const [label, patch] of [
         ['title is not a string', { title: 5 as never }],
         ['lang is missing', { lang: undefined as never }],
         ['publish with moods = null', { mode: 'publish', moods: null as never }],
     ] as const) {
-        it.fails(`IT-ART-55 (F-NEW-02) malformed client input (${label}) -> { ok:false }, not an unhandled TypeError`, async () => {
+        it(`IT-ART-55 ${label} -> { ok:false }, not an unhandled TypeError`, async () => {
             await expect(saveArticle(input(patch as Partial<SaveInput>))).resolves.toMatchObject({ ok: false })
+            expect(h.rpc).not.toHaveBeenCalled()
         })
     }
+})
 
-    it.fails('IT-ART-56 (F-NEW-04) excerpt cut at 160 must not end with half of an emoji', async () => {
-        await saveArticle(input({ doc: doc('a'.repeat(159) + '😀') }))
-        expect(String(article().excerpt)).not.toMatch(LONE_HIGH_SURROGATE_AT_END)
+describe('saveArticle: input validation (rev 3)', () => {
+    it.each([
+        ['id not uuid', { id: 'x' }], ['clipId not uuid', { clipId: 'abc' }], ['category slug bad', { categorySlug: 'Bad_Slug' }],
+        ['mood slug bad', { moods: ['<script>'] }], ['lang too long', { lang: { lang: 'x'.repeat(500), source: 'auto' } }],
+        ['mode unknown', { mode: 'hack' as never }], ['bookId not uuid', { bookIds: ['x'] }],
+    ])('IT-ART-60 %s -> errSave, nothing sent', async (_n, patch) => {
+        expect(await saveArticle(input(patch as Partial<SaveInput>))).toEqual({ ok: false, error: t.errSave })
+        expect(h.rpc).not.toHaveBeenCalled()
+    })
+    it('IT-ART-61 owned must be exactly true (string "false" does not confirm ownership)', async () => {
+        expect(await saveArticle(input({ mode: 'publish', owned: 'false' as never }))).toEqual({ ok: false, error: t.errOwnership })
+        expect(h.rpc).not.toHaveBeenCalled()
+    })
+    it('IT-ART-62 hostile locale never reaches the redirect path', async () => {
+        const msg = await redirectOf(saveArticle(input({ mode: 'publish', locale: '//evil.com' as never })))
+        expect(msg).toMatch(/^NEXT_REDIRECT \/th\/a\//)
+    })
+})
+
+describe('saveArticle: rev 4 hardening', () => {
+    const inline = (rest: string) => `${URL_BASE}/storage/v1/object/public/article-covers/${UID}/inline/${rest}`
+    const fig = (src: string) => JSON.stringify({ type: 'doc', content: [{ type: 'figure', attrs: { src } }] })
+
+    it.each(['abc123.webp', 'a-b_c.d.png', 'A.JPG'])('IT-ART-63a inline filename %s is accepted', async (f) => {
+        expect((await saveArticle(input({ doc: fig(inline(f)) }))).ok).toBe(true)
+    })
+    it.each(['', '..', '.png', 'a.', 'a..png', 'a b.png', 'a+b.png', 'a%2eb.png', 'a/b.png', 'a\\b.png', 'a?x.png', 'a#x.png', 'ก.png'])(
+        'IT-ART-63b inline filename %j is rejected', async (f) => {
+            expect(await saveArticle(input({ doc: fig(inline(f)) }))).toEqual({ ok: false, error: t.errImage })
+            expect(h.rpc).not.toHaveBeenCalled()
+        })
+    it.each([
+        ['literal ../', inline('../../other-user/inline/a.png')],
+        ['encoded %2e%2e', inline('%2e%2e/%2e%2e/other-user/inline/a.png')],
+    ])('IT-ART-54 (F-NEW-01) inline image src with %s escaping the author\'s folder is rejected', async (_n, src) => {
+        expect(await saveArticle(input({ doc: fig(src) }))).toEqual({ ok: false, error: t.errImage })
+        expect(h.rpc).not.toHaveBeenCalled()
     })
 
-    it.fails('IT-ART-57 (F-NEW-05) a deeply nested doc (≈ 420 KB, depth 30k) is rejected cleanly instead of overflowing the stack', async () => {
+    const nest = (n: number) => {
+        let node: unknown = { type: 'paragraph', content: [{ type: 'text', text: 'x' }] }
+        for (let i = 0; i < n; i++) node = { type: 'blockquote', content: [node] }
+        return JSON.stringify({ type: 'doc', content: [node] })
+    }
+    it('IT-ART-64 depth limit: 90 nested blockquotes ok, 110 rejected (limit 200 levels, object+array each count)', async () => {
+        expect((await saveArticle(input({ doc: nest(90) }))).ok).toBe(true)
+        h.rpc.mockClear()
+        expect(await saveArticle(input({ doc: nest(110) }))).toEqual({ ok: false, error: t.errSave })
+        expect(h.rpc).not.toHaveBeenCalled()
+    })
+    it('IT-ART-57 (F-NEW-05) a deeply nested doc (≈ 420 KB, depth 30k) is rejected cleanly instead of overflowing the stack', async () => {
         const depth = 30_000
         const deep = '{"type":"doc","content":[' + '{"content":['.repeat(depth) + ']}'.repeat(depth) + ']}'
         expect(Buffer.byteLength(deep)).toBeLessThan(450_000)
         await expect(saveArticle(input({ doc: deep }))).resolves.toMatchObject({ ok: false })
+        expect(h.rpc).not.toHaveBeenCalled()
+    })
+    it('IT-ART-56 (F-NEW-04) excerpt cut at 160 must not end with half of an emoji', async () => {
+        await saveArticle(input({ doc: doc('a'.repeat(159) + '😀') }))
+        expect(String(article().excerpt)).not.toMatch(LONE_HIGH_SURROGATE_AT_END)
     })
 
-    it.todo('IT-ART-58 (F-NEW-07) after create/update/delete the actions never call revalidatePath/revalidateTag: confirm pages are dynamic, otherwise assert revalidatePath(`/${locale}/…`) (mock next/cache)')
+    it('IT-ART-65 report reason cut at 500 leaves no lone surrogate', async () => {
+        await reportArticle(ART, 1, 'a'.repeat(499) + '😀')
+        expect(String(calls('report_article')[0][1].p_reason)).not.toMatch(LONE_HIGH_SURROGATE_AT_END)
+    })
+    it('IT-ART-66 whitespace-only reason is sent as null', async () => {
+        await reportArticle(ART, 1, '   ')
+        expect(calls('report_article')[0][1].p_reason).toBeNull()
+    })
+    it.each([
+        ['21 moods', { moods: Array.from({ length: 21 }, () => 'calm') }],
+        ['51 bookIds', { bookIds: Array.from({ length: 51 }, (_, i) => BK(i)) }],
+        ['lang.source null (legacy row)', { lang: { lang: 'th', source: null as never } }],
+    ])('IT-ART-67 %s -> errSave, nothing sent', async (_n, patch) => {
+        expect(await saveArticle(input(patch as Partial<SaveInput>))).toEqual({ ok: false, error: t.errSave })
+        expect(h.rpc).not.toHaveBeenCalled()
+    })
+    it.each([['string', 'yes'], ['number', 1], ['null', null]])('IT-ART-68 draft with owned=%s does not confirm ownership', async (_n, owned) => {
+        await saveArticle(input({ owned: owned as never }))
+        expect(article().ownership_confirmed_at).toBeNull()
+    })
+    it('IT-ART-69 status lookup fails -> errSave, nothing written (a live article must not fall back to draft)', async () => {
+        h.tables.articles = { data: null, error: { message: 'timeout' } }
+        expect(await saveArticle(input({ id: ART, mode: 'update' }))).toEqual({ ok: false, error: t.errSave })
+        expect(h.rpc).not.toHaveBeenCalled()
+    })
+})
+
+describe('saveArticle: pending decisions', () => {
+    // หน้าที่อ่านบทความเป็น dynamic (อ่าน cookies) และไม่มี unstable_cache ของบทความ จึงไม่ต้อง revalidate
+    it('IT-ART-58 (F-NEW-07) create/update/delete do not revalidate (article pages are dynamic)', async () => {
+        await saveArticle(input())
+        await saveArticle(input({ id: ART }))
+        await deleteArticle(ART)
+        expect(revalidatePath).not.toHaveBeenCalled()
+        expect(revalidateTag).not.toHaveBeenCalled()
+    })
 })

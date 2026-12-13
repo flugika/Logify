@@ -57,7 +57,10 @@ describe('normalizeUrl', () => {
         expect(s).toHaveLength(501)
         expect(normalizeUrl(s)).toBeNull()
     })
-    it.todo('UT-BOOK-05 (P3) schemeless host:port (amazon.com:443/x) is parsed as scheme and rejected -> verify browser behavior before deciding')
+    it('UT-BOOK-05 schemeless host:port is read as a host, not a scheme', () => {
+        expect(normalizeUrl('amazon.com:443/x')).toBe('https://amazon.com/x')
+        expect(normalizeUrl('amazon.com:8443/x')).toBe('https://amazon.com:8443/x')
+    })
 })
 
 describe('hostOf / matchShop (กัน spoof โดเมน)', () => {
@@ -128,12 +131,16 @@ describe('parsePrice', () => {
     it.each(['-1', '100000.01', 'abc', 'Infinity', '12abc', '١٢٣', '1.2.3'])('UT-BOOK-17 parsePrice(%j) -> NaN', (s) => {
         expect(parsePrice(s)).toBeNaN()
     })
-    it.fails('UT-BOOK-18 (F-30) non-standard decimal formats (0x10, 1e3) must be rejected', () => {
+    it('UT-BOOK-18 (F-30) non-standard decimal formats (0x10, 1e3) must be rejected', () => {
         expect(parsePrice('0x10')).toBeNaN()
         expect(parsePrice('1e3')).toBeNaN()
     })
-    it.fails('UT-BOOK-19 (F-30) rounding 1.005 should yield 1.01 (currently 1 due to floating point)', () => {
+    it('UT-BOOK-19 (F-30) rounding 1.005 should yield 1.01 (currently 1 due to floating point)', () => {
         expect(parsePrice('1.005')).toBe(1.01)
     })
-    it.todo('UT-BOOK-20 (policy) "249,50" (comma decimal locales) is silently parsed as 24950')
+    it('UT-BOOK-20 a comma with 1-2 digits is a decimal mark; with 3 it separates thousands', () => {
+        expect(parsePrice('249,50')).toBe(249.5)
+        expect(parsePrice('1,000')).toBe(1000)
+        expect(parsePrice('1,249.50')).toBe(1249.5)
+    })
 })

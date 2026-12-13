@@ -1,6 +1,5 @@
-// apps/web/tests/db/engagement.db.test.ts   P1  (not yet run against a real DB)
+// apps/web/tests/db/engagement.db.test.ts   P1
 // 20261113000004_engagement.sql: set_article_like / set_article_save / set_follow + rate limit + counters.
-// Plain failing tests (no it.fails) = unknown whether the DB is wrong; if red, that IS the finding: switch to it.fails + log it.
 import { describe, it, expect } from 'vitest'
 import { DB_URL, useDb, newClient, code } from './_helpers'
 
@@ -56,7 +55,20 @@ describe.skipIf(!DB_URL)('DB engagement RPC (DB-ENG)', () => {
                 expect((await q('select public.set_article_like($1::uuid, true) as r', [art])).rows[0].r).toEqual({ ok: false, code: 'rate_limited' })
             })
         }))
-        it.todo('DB-ENG-06 (spec needed, F-B4-10) unlike/unsave after the article became private/deleted returns not_found and leaves the row: should the user be able to clean up?')
+        // DB-ENG-06 (F-B4-10, fixed in 20261212000017): a user can always remove their own like/save; adding still needs a public article
+        for (const [kind, table, fn] of [['like', 'likes', 'set_article_like'], ['save', 'saves', 'set_article_save']] as const) {
+            it.each([['made private', `visibility = 'followers'`], ['deleted', 'deleted_at = now()']])(
+                `DB-ENG-06 ${kind}: removing it still works after the article is %s, but adding a new one is refused`, (_n, change) => inTx(async () => {
+                    const [a, b] = [await mkUser('a'), await mkUser('b')]; const art = await mkArticle(a)
+                    await q(`insert into public.${table}(user_id, article_id) values ($1, $2)`, [b, art])
+                    await q(`update public.articles set ${change} where id = $1`, [art])
+                    await as(b, async () => {
+                        expect((await q(`select public.${fn}($1::uuid, true) as r`, [art])).rows[0].r).toEqual({ ok: false, code: 'not_found' })
+                        expect((await q(`select public.${fn}($1::uuid, false) as r`, [art])).rows[0].r).toEqual({ ok: true, on: false, count: 0 })
+                        expect(await counter(`select count(*)::int as n from public.${table} where user_id = $1 and article_id = $2`, [b, art])).toBe(0)
+                    })
+                }))
+        }
     })
 
     describe('follow', () => {

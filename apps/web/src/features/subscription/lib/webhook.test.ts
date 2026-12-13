@@ -129,8 +129,8 @@ describe('subscription events', () => {
         expect(console.error).toHaveBeenCalledWith('[stripe] subscription without known user', 'sub_1')
     })
 
-    // GAP F-06: metadata wins and is never compared with the stored customer binding.
-    it.fails('IT-HOOK-16 refuses metadata that disagrees with the user bound to the customer', async () => {
+    // F-06 (fixed): metadata must agree with the stored customer binding.
+    it('IT-HOOK-16 refuses metadata that disagrees with the user bound to the customer', async () => {
         vi.mocked(userIdForCustomer).mockResolvedValue(OTHER)
         await send(TYPES[1]!, { id: 'sub_1' }).catch(() => { })
         noWrite()

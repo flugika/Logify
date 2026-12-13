@@ -1,7 +1,6 @@
 // apps/web/tests/db/rate-limit-triggers.db.test.ts   P0/P1
 // public.trg_rate_limit() + the triggers bound to it.
 // Behaviour is tested on a TEMP table (dropped with the transaction) so it does not depend on the shape of the real tables.
-// Plain failing tests = unknown whether DB or test is wrong; if red, check, then log it (switch to it.fails).
 import { describe, it, expect } from 'vitest'
 import { DB_URL, useDb } from './_helpers'
 

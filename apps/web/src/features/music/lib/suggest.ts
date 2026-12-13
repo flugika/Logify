@@ -10,6 +10,8 @@ export type LookupResult =
     | { ok: true; meta: YtMeta; inLibrary: boolean; alreadySent: boolean }
     | { ok: false; error: SuggestError }
 
+const MAX_URL_LEN = 2048 // ลิงก์ YouTube จริงสั้นกว่านี้มาก
+
 const KNOWN: SuggestError[] = ['invalid_link', 'not_embeddable', 'invalid_hook', 'invalid_moods', 'rate_limited']
 const toError = (msg: string, code?: string): SuggestError =>
     code === '42501' ? 'unauthenticated' : KNOWN.find((k) => msg.includes(k)) ?? 'unknown'
@@ -26,7 +28,7 @@ export async function lookupVideo(url: string): Promise<LookupResult> {
     const uid = await getCurrentUserId()
     if (!uid) return { ok: false, error: 'unauthenticated' }
     if (await limited(uid, 'yt_lookup', 30, 600)) return { ok: false, error: 'rate_limited' }
-    const id = parseYouTubeId(url)
+    const id = typeof url === 'string' && url.length <= MAX_URL_LEN ? parseYouTubeId(url) : null
     if (!id) return { ok: false, error: 'invalid_link' }
 
     const meta = await fetchYouTubeMeta(id)
@@ -52,6 +54,7 @@ export async function submitSuggestion(a: {
 
     // ---- กัน input จาก client ----
     const url = String(a.url ?? '')
+    if (url.length > MAX_URL_LEN) return { ok: false, error: 'invalid_link' } // ก่อน parse และก่อนนับ rate limit
     const start = Math.round(Number(a.start))
     const end = Math.round(Number(a.end))
     if (

@@ -1,7 +1,6 @@
-// apps/web/tests/db/billing.db.test.ts   P0  (not yet run against a real DB)
+// apps/web/tests/db/billing.db.test.ts   P0
 // 20261120000000_billing_stripe.sql + billing_revoke_period (sec_p2) + _plan_of resolver (entitlements_core).
 // Functions are called as postgres (their privileges are covered by privileges-extra.db.test.ts DB-PRIV-20).
-// it.fails = DB differs from the rule in the title (docs/test-findings-batch4.md F-B4-07/08).
 import { describe, it, expect } from 'vitest'
 import { DB_URL, useDb } from './_helpers'
 
@@ -51,7 +50,7 @@ describe.skipIf(!DB_URL)('DB billing (DB-BILL)', () => {
             expect(m).toEqual({ sub_1: 'canceled', sub_2: 'active' })
         }))
         // F-B4-07: the comment promises not to touch manual/staff grants, but subscriptions_one_live_per_user then makes the INSERT fail (23505)
-        it.fails('DB-BILL-04 a card subscription can be recorded for a user who already has a live manual/staff grant', run(async () => {
+        it('DB-BILL-04 a card subscription can be recorded for a user who already has a live manual/staff grant', run(async () => {
             const u = await mkUser('a')
             await q(`insert into public.subscriptions(user_id, plan_id, status, provider) select $1, id, 'active', null from public.plans where key = 'creator_plus'`, [u])
             await expect(up(u, 'sub_1')).resolves.toBeTruthy()
@@ -88,7 +87,7 @@ describe.skipIf(!DB_URL)('DB billing (DB-BILL)', () => {
         }))
         // F-B4-08: _plan_of treats current_period_end NULL as "forever". Stripe's newer API versions moved current_period_end to the items:
         // a webhook that reads the old field would send NULL here and grant Plus for life.
-        it.fails('DB-BILL-09 an active card subscription without a period end is rejected', run(async () => {
+        it('DB-BILL-09 an active card subscription without a period end is rejected', run(async () => {
             const u = await mkUser('a')
             await expect(up(u, 'sub_1', 'active', { start: null, end: null })).rejects.toBeTruthy()
         }))

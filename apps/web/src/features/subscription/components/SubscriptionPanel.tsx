@@ -64,14 +64,19 @@ export async function SubscriptionPanel({ locale, plan, upgradeHref }: {
   }
 
   const sb = await createClient()
-  const { data, error } = await sb
+  const { data: rows, error } = await sb
     .from('subscriptions')
     .select('provider,status,current_period_end,cancel_at_period_end,grace_until')
     .in('status', ['active', 'trialing', 'past_due'])
     .order('started_at', { ascending: false })
-    .limit(1)
-    .maybeSingle<Row>()
   if (error) console.error('[SubscriptionPanel]', error.message)
+
+  // แถวที่จ่ายเงินมาก่อน ไม่งั้นสิทธิ์ที่ให้ด้วยมือจะบังปุ่มยกเลิกบัตร
+  const live = ((rows ?? []) as Row[]).filter((r) =>
+    r.status === 'past_due' || !r.current_period_end || new Date(r.current_period_end) > new Date())
+  const data = live.find((r) => r.provider === PROVIDER_CARD)
+    ?? live.find((r) => r.provider === PROVIDER_PROMPTPAY)
+    ?? live[0]
 
   // สิทธิ์มาจากช่องทางอื่น (ให้ด้วยมือ/สตาฟ/ผู้ทดสอบ) ไม่มีอะไรให้จัดการ แต่บอกวันหมดสิทธิ์ถ้ามี
   if (!data || (data.provider !== PROVIDER_CARD && data.provider !== PROVIDER_PROMPTPAY)) {

@@ -146,6 +146,7 @@ export function WriteForm({ locale, categories, moods, books, tracks, draft }: P
     lang: (draft?.lang ?? { lang: locale, source: 'auto' }) as LangValue,
   }
   const baseline = useRef(initial) // สถานะ "ที่บันทึกล่าสุด" ใช้เป็นจุดย้อนกลับของ Discard
+  const createdId = useRef<string | undefined>(undefined)
   const [formKey, setFormKey] = useState(0)
   const [savedTick, setSavedTick] = useState(0) // baseline เป็น ref จึงใช้ตัวนี้บังคับให้ dirty คำนวณใหม่
 
@@ -264,12 +265,12 @@ export function WriteForm({ locale, categories, moods, books, tracks, draft }: P
   const ready = done === total
 
   const buildInput = (mode: 'draft' | 'publish' | 'update') => ({
-    id: draft?.id,
+    id: draft?.id ?? createdId.current,
     mode, locale, title,
     doc: JSON.stringify(doc ?? { type: 'doc', content: [] }),
     categorySlug, bookIds, clipId, coverUrl,
-    hookStartMs: clipId ? hookRange?.start ?? null : null,
-    hookEndMs: clipId ? hookRange?.end ?? null : null,
+    hookStartMs: clipId && hookRange ? Math.floor(hookRange.start) : null,
+    hookEndMs: clipId && hookRange ? Math.floor(hookRange.end) : null,
     moods: picked, lang, owned,
   })
   const markSaved = () => {
@@ -282,7 +283,10 @@ export function WriteForm({ locale, categories, moods, books, tracks, draft }: P
   const saveDraftAndWait = async (): Promise<boolean> => {
     setMsg(null)
     const r = await saveArticle(buildInput(isLive ? 'update' : 'draft'))
-    if (!r.ok) { setMsg({ ok: false, text: r.error, n: Date.now() }); return false }
+    if (!r.ok) {
+      if (r.id) createdId.current = r.id
+      setMsg({ ok: false, text: r.error, n: Date.now() }); return false
+    }
     markSaved()
     return true
   }
@@ -319,7 +323,19 @@ export function WriteForm({ locale, categories, moods, books, tracks, draft }: P
     setAction(isLive ? 'publish' : mode)
     start(async () => {
       const r = await saveArticle(buildInput(isLive ? 'update' : mode))
-      if (r && !r.ok) setMsg({ ok: false, text: r.error, n: Date.now() })
+      if (r && !r.ok) {
+        if (r.id && !isLive && (!draft || mode === 'publish')) {
+          // บทความถูกบันทึกแล้ว: ย้ายไปหน้าแก้ไขที่เปิดได้ตามสถานะ
+          // publish = สถานะ published แล้ว ซึ่ง /drafts/[id] เปิดไม่ได้
+          showToast(r.error, 'error')
+          setAction(null)
+          createdId.current = r.id
+          markSaved()
+          router.replace(mode === 'publish' ? `/${locale}/articles/${r.id}/edit` : `/${locale}/drafts/${r.id}`)
+          return
+        }
+        setMsg({ ok: false, text: r.error, n: Date.now() })
+      }
       else if (r?.ok) {
         markSaved()
         // กด Save ครั้งแรกจาก /write → ย้ายไปหน้าแก้ไข ไม่งั้นกดซ้ำจะได้ draft ใหม่ทุกครั้ง

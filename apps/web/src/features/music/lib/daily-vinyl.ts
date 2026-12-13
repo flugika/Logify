@@ -17,9 +17,6 @@ type TrackRow = {
     clips: ClipRow[] | null
 }
 
-/** pool เพลงว่าง: โยนเพื่อไม่ให้ unstable_cache เก็บผล (แอดมินเพิ่มเพลงแล้วต้องเห็นทันที) */
-class NoTrackError extends Error { }
-
 // client สาธารณะ ไม่อ่าน cookies จึงใช้ใน unstable_cache ได้ (ข้อมูลเหมือนกันทุกคน)
 function publicClient() {
     return createSupabaseClient(
@@ -35,7 +32,7 @@ async function loadDailyVinyl(day: string): Promise<VinylData> {
 
         const { data: pickedId, error: pickErr } = await sb.rpc('pick_daily_vinyl')
         if (pickErr) throw pickErr
-        if (!pickedId) throw new NoTrackError() // pool ว่าง: ห้ามแคช ให้ลองใหม่ครั้งหน้า
+        if (!pickedId) return { day, track: null } // pool ว่าง: ห้ามแคช ให้ลองใหม่ครั้งหน้า
 
         const { data: pick, error } = await sb
             .from('music_tracks')
@@ -49,7 +46,9 @@ async function loadDailyVinyl(day: string): Promise<VinylData> {
             .sort((a, b) => Number(b.is_default) - Number(a.is_default) || a.start_ms - b.start_ms)[0]
 
         const startSec = clip ? Math.floor(clip.start_ms / 1000) : 0
-        const endSec = clip ? Math.ceil(clip.end_ms / 1000) : Math.min(pick.duration_sec, FALLBACK_LEN_SEC)
+        const fallbackEnd = Math.min(Number(pick.duration_sec) || 0, FALLBACK_LEN_SEC)
+        // ไม่มี clip และ duration เป็น 0/null: ใช้ 60 วิ ไม่ให้ช่วงเป็น 0 วินาที
+        const endSec = clip ? Math.ceil(clip.end_ms / 1000) : fallbackEnd > 0 ? fallbackEnd : FALLBACK_LEN_SEC
 
         return {
             day,
@@ -57,7 +56,7 @@ async function loadDailyVinyl(day: string): Promise<VinylData> {
         }
     } catch (e) {
         // โยนต่อเพื่อไม่ให้ผลล้มเหลวถูกแคช (จับที่ getDailyVinyl)
-        if (!(e instanceof NoTrackError)) console.error('[daily-vinyl] failed to load daily track', e)
+        console.error('[daily-vinyl] failed to load daily track', e)
         throw e
     }
 }
@@ -70,6 +69,7 @@ const cachedDailyVinyl = unstable_cache(
     { revalidate: HOUR_SEC, tags: ['daily-vinyl'] },
 )
 
+// ล้มเหลว = ไม่แคช ลองใหม่ครั้งหน้า
 export async function getDailyVinyl(): Promise<VinylData> {
     const day = thaiDay(new Date())
     try {

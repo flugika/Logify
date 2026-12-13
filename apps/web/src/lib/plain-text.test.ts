@@ -36,11 +36,11 @@ describe('docToPlainText', () => {
     })
 
     const li = (s: string): N => ({ type: 'listItem', content: [p(t(s))] })
-    it.fails('UT-PLAIN-09 (F-27) list items must not be glued together ("onetwo")', () => {
+    it('UT-PLAIN-09 (F-27) list items must not be glued together ("onetwo")', () => {
         const out = docToPlainText(doc({ type: 'bulletList', content: [li('one'), li('two')] }))
         expect(out).toMatch(/one\s+two/)
     })
-    it.fails('UT-PLAIN-10 (F-27) paragraphs nested in a blockquote must stay separated', () => {
+    it('UT-PLAIN-10 (F-27) paragraphs nested in a blockquote must stay separated', () => {
         const out = docToPlainText(doc({ type: 'blockquote', content: [p(t('a')), p(t('b'))] }))
         expect(out).toMatch(/a\s+b/)
     })

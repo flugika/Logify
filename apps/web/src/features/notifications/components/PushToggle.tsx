@@ -15,6 +15,36 @@ function key(b64: string) {
   return Uint8Array.from(raw, (ch) => ch.charCodeAt(0))
 }
 
+/** เทียบ key ที่ subscription เดิมถูกสร้างด้วย กับ key ปัจจุบัน */
+function sameKey(a: ArrayBuffer | null | undefined, b: Uint8Array) {
+  if (!a || a.byteLength !== b.length) return false
+  const x = new Uint8Array(a)
+  return x.every((v, i) => v === b[i])
+}
+
+/**
+ * สมัครด้วย key ปัจจุบัน + บันทึกฝั่ง server คืน subscription หรือ null ถ้าไม่สำเร็จ
+ * ถ้ามี subscription เก่าที่ใช้ key อื่น ต้อง unsubscribe ก่อน ไม่งั้น subscribe() จะ throw InvalidStateError
+ */
+async function subscribeAndSave(reg: ServiceWorkerRegistration, vapid: string): Promise<PushSubscription | null> {
+  const k = key(vapid)
+  const old = await reg.pushManager.getSubscription()
+  if (old && !sameKey(old.options.applicationServerKey, k)) await old.unsubscribe()
+
+  let sub: PushSubscription | undefined
+  try {
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k })
+    const j = sub.toJSON()
+    const p256dh = j.keys?.p256dh
+    const auth = j.keys?.auth
+    const ok = !!p256dh && !!auth && await savePushSubscription({ endpoint: sub.endpoint, p256dh, auth, ua: navigator.userAgent })
+    if (ok) return sub
+  } catch { /* ตกลงไปล้างด้านล่าง */ }
+  // ล้มกลางทาง (subscribe/บันทึก) → ไม่ทิ้ง subscription ที่ฝั่ง server ไม่รู้จัก
+  await sub?.unsubscribe().catch(() => { })
+  return null
+}
+
 const Bell = ({ off }: { off?: boolean }) => (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z" /><path d="M10 20a2 2 0 0 0 4 0" />
@@ -38,29 +68,27 @@ export function PushToggle({ locale }: { locale: Locale }) {
       if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return setState('unsupported')
       if (Notification.permission === 'denied') return setState('denied')
       const reg = await navigator.serviceWorker.getRegistration('/sw.js')
-      setState((await reg?.pushManager.getSubscription()) ? 'on' : 'off')
+      let sub = await reg?.pushManager.getSubscription()
+      if (reg && sub && !sameKey(sub.options.applicationServerKey, key(VAPID_KEY))) {
+        // สมัครไว้ด้วย VAPID key ชุดเก่า เซิร์ฟเวอร์ส่งหาไม่ได้แล้ว
+        // permission เป็น granted อยู่แล้ว จึงสมัครใหม่ได้โดยไม่ถามผู้ใช้ซ้ำ
+        await removePushSubscription(sub.endpoint).catch(() => { })
+        sub = Notification.permission === 'granted' ? await subscribeAndSave(reg, VAPID_KEY) : null
+      }
+      setState(sub ? 'on' : 'off')
     })().catch(() => setState('unsupported'))
   }, [])
 
   async function enable() {
     if (!VAPID_KEY) return
     setBusy(true)
-    let sub: PushSubscription | undefined
     try {
       const perm = await Notification.requestPermission()
       if (perm !== 'granted') return setState(perm === 'denied' ? 'denied' : 'off')
       const reg = await navigator.serviceWorker.register('/sw.js')
       await navigator.serviceWorker.ready
-      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(VAPID_KEY) })
-      const j = sub.toJSON()
-      const p256dh = j.keys?.p256dh
-      const auth = j.keys?.auth
-      const ok = !!p256dh && !!auth && await savePushSubscription({ endpoint: sub.endpoint, p256dh, auth, ua: navigator.userAgent })
-      if (!ok) { await sub.unsubscribe(); return setState('off') }
-      setState('on')
+      setState((await subscribeAndSave(reg, VAPID_KEY)) ? 'on' : 'off')
     } catch {
-      // ล้มกลางทาง (register/subscribe/บันทึก) → ไม่ทิ้ง subscription ที่ฝั่ง server ไม่รู้จัก และไม่ให้ promise หลุดเป็น unhandled
-      await sub?.unsubscribe().catch(() => { })
       setState('off')
     } finally { setBusy(false) }
   }

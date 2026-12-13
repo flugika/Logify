@@ -1,5 +1,6 @@
 import { requireUser } from '@/lib/auth/guards'
 import { getEntitlements } from '@/lib/entitlements'
+import { getStatusMap } from '@/lib/feature-status'
 import { planLabel, uiCopy } from '@/lib/i18n/billing/entitlements'
 import { PlusBadge } from '@/features/subscription/components/PlusBadge'
 import { AutoRefresh } from '@/features/subscription/components/AutoRefresh'
@@ -18,7 +19,7 @@ export default async function PlanPage({ params, searchParams }: {
     const t = getT(locale)
     await requireUser(locale, `/${locale}/settings/plan`)
 
-    const [ent, upgradeHref] = await Promise.all([getEntitlements(), getUpgradeHref(locale)])
+    const [ent, upgradeHref, status] = await Promise.all([getEntitlements(), getUpgradeHref(locale), getStatusMap()])
     const ui = uiCopy(locale)
     const isMember = ent.plan !== 'free' && ent.plan !== 'guest'
     const justPaid = checkout === 'success'
@@ -43,7 +44,7 @@ export default async function PlanPage({ params, searchParams }: {
 
             <SubscriptionPanel locale={locale} plan={ent.plan} upgradeHref={upgradeHref} />
 
-            <FeatureGroups locale={locale} mode={{ kind: 'status', ent }} />
+            <FeatureGroups locale={locale} mode={{ kind: 'status', ent, status }} />
         </div>
     )
 }

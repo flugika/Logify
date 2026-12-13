@@ -14,13 +14,17 @@ const TH = {
 
 const t = { music: { title: 'Music' }, reportsAdmin: { nav: 'Reports' }, supportAdmin: { nav: 'Support' }, write: 'Write' } as unknown as T
 const ids = (role: Role, where: 'bar' | 'menu' = 'bar') => navFor(role, 'th', t, where).map((i) => i.id)
+const STAFF: Role[] = ['moderator', 'admin']
 
 describe('navFor', () => {
     it.each(['guest', 'user'] as Role[])('UT-NAV-01 %s sees only the public items (music, write), no staff items', (r) => {
         expect(ids(r)).toEqual(['music', 'write'])
     })
-    it.each(['moderator', 'admin'] as Role[])('UT-NAV-02 %s also sees reports and support, in declaration order', (r) => {
-        expect(ids(r)).toEqual(['music', 'reports', 'support', 'write'])
+    it('UT-NAV-02 moderator also sees reports and support, in declaration order (but not the admin-only features switch)', () => {
+        expect(ids('moderator')).toEqual(['music', 'reports', 'support', 'write'])
+    })
+    it('UT-NAV-02b admin additionally sees features (feature_status switches), placed with the other staff items', () => {
+        expect(ids('admin')).toEqual(['music', 'reports', 'support', 'features', 'write'])
     })
     it('UT-NAV-03 the music link goes to the admin page for staff and the public page for everyone else', () => {
         const href = (r: Role) => navFor(r, 'en', t, 'bar').find((i) => i.id === 'music')!.href
@@ -29,11 +33,11 @@ describe('navFor', () => {
     })
     it('UT-NAV-04 hrefs carry the locale', () => {
         const by = (l: 'th' | 'en') => Object.fromEntries(navFor('admin', l, t, 'bar').map((i) => [i.id, i.href]))
-        expect(by('th')).toMatchObject({ reports: '/th/admin/reports', support: '/th/admin/support', write: '/th/write' })
-        expect(by('en')).toMatchObject({ reports: '/en/admin/reports', support: '/en/admin/support', write: '/en/write' })
+        expect(by('th')).toMatchObject({ reports: '/th/admin/reports', support: '/th/admin/support', features: '/th/admin/features', write: '/th/write' })
+        expect(by('en')).toMatchObject({ reports: '/en/admin/reports', support: '/en/admin/support', features: '/en/admin/features', write: '/en/write' })
     })
-    it('UT-NAV-05 labels come from the dictionary', () => {
-        expect(navFor('admin', 'th', t, 'bar').map((i) => i.label)).toEqual(['Music', 'Reports', 'Support', 'Write'])
+    it('UT-NAV-05 labels come from the dictionary (features is a fixed English label)', () => {
+        expect(navFor('admin', 'th', t, 'bar').map((i) => i.label)).toEqual(['Music', 'Reports', 'Support', 'Features', 'Write'])
     })
     it('UT-NAV-06 only "write" is primary', () => {
         expect(navFor('admin', 'th', t, 'bar').filter((i) => i.primary).map((i) => i.id)).toEqual(['write'])
@@ -42,6 +46,7 @@ describe('navFor', () => {
         const items = Object.fromEntries(navFor('admin', 'en', t, 'bar').map((i) => [i.id, i]))
         expect(items.reports).toMatchObject({ group: 'manage', groupLabel: 'Manage', icon: 'flag', tone: 'wine', desc: 'Review reported articles' })
         expect(items.support).toMatchObject({ group: 'manage', groupLabel: 'Manage', icon: 'chat', tone: 'indigo', desc: 'Read and answer user messages' })
+        expect(items.features).toMatchObject({ group: 'manage', groupLabel: 'Manage', tone: 'teal', desc: 'Turn site and Plus features on or off' })
         for (const id of ['music', 'write']) expect(items[id]).toMatchObject({ group: undefined, groupLabel: undefined, desc: undefined })
         const th = Object.fromEntries(navFor('admin', 'th', t, 'bar').map((i) => [i.id, i]))
         expect(th.reports.groupLabel).toBe(TH.manage); expect(th.reports.desc).toBe(TH.reportsDesc); expect(th.support.desc).toBe(TH.supportDesc)
@@ -52,9 +57,17 @@ describe('navFor', () => {
 })
 
 describe('NAV table', () => {
-    it('UT-NAV-09 ids are unique; items with a group are staff only', () => {
+    it('UT-NAV-09 ids are unique; items with a group are staff only (never visible to guest/user) and the admin sees all of them', () => {
         expect(new Set(NAV.map((i) => i.id)).size).toBe(NAV.length)
-        for (const i of NAV.filter((x) => x.group)) expect(i.show, i.id).toEqual(['moderator', 'admin'])
+        for (const i of NAV.filter((x) => x.group)) {
+            expect(i.show, i.id).toBeTruthy()
+            expect(i.show!.every((r) => STAFF.includes(r)), `${i.id} must not be visible to guest/user`).toBe(true)
+            expect(i.show, `${i.id} must be visible to admin`).toContain('admin')
+        }
+    })
+    it('UT-NAV-09b the admin-only items are exactly the ones a moderator does not get', () => {
+        const adminOnly = NAV.filter((i) => i.show && !i.show.includes('moderator')).map((i) => i.id)
+        expect(adminOnly).toEqual(['features'])
     })
 })
 

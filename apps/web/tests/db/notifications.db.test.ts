@@ -1,4 +1,4 @@
-// apps/web/tests/db/notifications.db.test.ts   P1  (not yet run against a real DB)
+// apps/web/tests/db/notifications.db.test.ts   P1
 // 20261124000000_notifications.sql: _notify grouping / dedupe / prefs, like + follow + subscription triggers, notif_* RPCs,
 // push_subscribe, staff counts + push collect, claim, purge, privileges.
 // Report / article-hidden triggers are in reports.db.test.ts; music + support triggers need fixtures (see test-findings-batch7.md).
@@ -267,7 +267,7 @@ describe.skipIf(!DB_URL)('DB notifications (DB-NOTIF)', () => {
             await expect(attempt(() => act(null, () => q('select public.staff_queue_counts()')))).rejects.toMatchObject({ code: '42501' })
             const get = (x: string) => act(x, async () => (await q('select public.staff_queue_counts() as r')).rows[0].r as Record<string, number>)
             expect(Object.keys(await get(m)).sort()).toEqual(['articles_review', 'music_pending', 'reports_open', 'support_new'])
-            expect(Object.keys(await get(ad)).sort()).toEqual(['articles_review', 'music_pending', 'music_unavailable', 'payments_attention', 'reports_open', 'support_new'])
+            expect(Object.keys(await get(ad)).sort()).toEqual(['articles_review', 'errors_new', 'music_pending', 'music_unavailable', 'payments_attention', 'reports_open', 'support_new'])
         }))
         it('DB-NOTIF-51 staff_push_collect: reports a queue only when it grew and the cooldown passed (5 min content / 15 min admin); a shrinking queue resets the base', () => inTx(async () => {
             const collect = async () => (await q('select public.staff_push_collect() as r')).rows[0].r as any[]

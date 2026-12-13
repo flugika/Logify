@@ -36,7 +36,7 @@ describe('fmtMoney', () => {
   })
 
   // F-NEW-15 (obs): ตัวหาร 100 ผิดสำหรับสกุลที่ไม่มีทศนิยม (JPY) — ตอนนี้ขาย THB อย่างเดียวจึงยังไม่กระทบ
-  it.fails('UT-FMT-08: zero-decimal currency (JPY) is not divided by 100', () => {
+  it('UT-FMT-08: zero-decimal currency (JPY) is not divided by 100', () => {
     expect(fmtMoney(500, 'jpy', 'en')).toContain('500')
   })
 })

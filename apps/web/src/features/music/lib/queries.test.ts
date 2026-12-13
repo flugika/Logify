@@ -64,7 +64,7 @@ describe('getClip (IT-MUSQ-03)', () => {
         expect(bad!.track.availability).toBe('unavailable'); expect(bad!.track.artist).toBe('')
     })
     // F-NEW-24
-    it.fails('a disabled clip / unapproved track is not returned (query must filter on status)', async () => {
+    it('a disabled clip / unapproved track is not returned (query must filter on status)', async () => {
         sb.on('from:music_clips', { data: clip() })
         await getClip('c1')
         expect(JSON.stringify(sb.ops('from:music_clips'))).toMatch(/status/)
@@ -99,11 +99,11 @@ describe('getTrackOptions (IT-MUSQ-04)', () => {
         expect(sb.ops('from:music_tracks')).toContainEqual(['order', 'title'])
     })
     // F-NEW-24
-    it.fails('has a row limit (the whole library is fetched today)', async () => {
+    it('has a row limit (the whole library is fetched today)', async () => {
         await getTrackOptions().catch(() => { })
         expect(op('from:music_tracks', 'limit')).toBeTruthy()
     })
-    it.fails('filters on approved / available tracks in the query', async () => {
+    it('filters on approved / available tracks in the query', async () => {
         await getTrackOptions().catch(() => { })
         expect(JSON.stringify(sb.ops('from:music_tracks'))).toMatch(/approved|availability/)
     })

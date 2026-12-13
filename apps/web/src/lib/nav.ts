@@ -48,6 +48,13 @@ export const NAV: NavItem[] = [
         href: (l) => `/${l}/admin/support`,
         label: (t) => t.supportAdmin.nav
     },
+    // admin เท่านั้น: เปิด/ปิดฟีเจอร์ (feature_status)
+    {
+        id: 'features', where: 'bar', show: ['admin'], group: 'manage', icon: 'flag', tone: 'teal',
+        desc: (l) => (th(l) ? 'เปิด/ปิดฟีเจอร์ของเว็บและ Plus' : 'Turn site and Plus features on or off'),
+        href: (l) => `/${l}/admin/features`,
+        label: () => 'Features'
+    },
     {
         id: 'write', where: 'bar', primary: true,
         href: (l) => `/${l}/write`, label: (t) => t.write

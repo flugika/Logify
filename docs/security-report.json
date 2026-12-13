@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-11-30 20:41:04 UTC",
+  "generatedAt": "2026-12-13 08:36:41 UTC",
   "counts": {
     "critical": 0,
     "high": 0,
     "medium": 0,
     "low": 0,
-    "info": 4
+    "info": 6
   },
   "checks": [
     {
-      "name": "Secrets / PII in tracked source (regex + service_role JWT)",
+      "name": "Secrets / PII in tracked source incl. snippets + docs (regex + service_role JWT)",
       "status": "ran",
       "note": ""
     },
@@ -24,7 +24,7 @@
       "note": ""
     },
     {
-      "name": "Code patterns (XSS sinks, eval, TLS, getSession, open redirect, server actions) in src/",
+      "name": "Code patterns (XSS sinks, eval, TLS, getSession, open redirect, user_metadata, filter injection, SSRF, server actions, API routes) in src/",
       "status": "ran",
       "note": ""
     },
@@ -34,7 +34,7 @@
       "note": ""
     },
     {
-      "name": "SQL static (74 migrations, 157 functions replayed, 52 tables)",
+      "name": "SQL static (99 migrations, 180 functions replayed, 59 tables)",
       "status": "ran",
       "note": ""
     },
@@ -49,9 +49,9 @@
       "note": ""
     },
     {
-      "name": "gitleaks",
-      "status": "skipped",
-      "note": "not installed (winget/scoop/brew install gitleaks); built-in regex scan used, git history NOT scanned"
+      "name": "gitleaks (incl. history)",
+      "status": "ran",
+      "note": ""
     },
     {
       "name": "DB: RLS enabled on every public table (local)",
@@ -65,6 +65,11 @@
     },
     {
       "name": "DB: SECURITY DEFINER callable by anon/authenticated (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: SECURITY DEFINER callable by clients with no identity check in the body (local)",
       "status": "ran",
       "note": ""
     },
@@ -84,7 +89,27 @@
       "note": ""
     },
     {
+      "name": "DB: Client-updatable sensitive columns (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: Policies that allow everything on writes (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: Policies / functions that trust user_metadata (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
       "name": "DB: Storage buckets (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: storage.objects policies open to anon (local)",
       "status": "ran",
       "note": ""
     },
@@ -94,12 +119,32 @@
       "note": ""
     },
     {
+      "name": "DB: pg_cron failures (7 days) (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: pg_net responses >= 400 (1 day) (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
       "name": "DB: Privileged / seed accounts (local)",
       "status": "ran",
       "note": ""
     },
     {
-      "name": "DB: Manually granted Plus (local)",
+      "name": "DB: Staff accounts vs expectation (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: Admins without verified MFA (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: Entitlement overrides / non-Stripe subscriptions (local)",
       "status": "ran",
       "note": ""
     },
@@ -109,7 +154,42 @@
       "note": ""
     },
     {
-      "name": "DB: 99_verify_rls.sql -> 22/22 PASS (local)",
+      "name": "DB: Manual feature switches (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: Allow-listed functions unchanged since review (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: Migrations: repo vs database (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: Media data: articles.cover_path outside article-covers/<author>/ (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: Media data: article figure src outside article-covers/<author>/inline/ (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: Media data: users avatar/cover outside profile-images/<id>/ (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: Media data: article hook range (local)",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "DB: 99_verify_rls.sql -> 27/27 PASS (local)",
       "status": "ran",
       "note": ""
     },
@@ -119,7 +199,7 @@
       "note": ""
     },
     {
-      "name": "DB: 99_verify_support.sql -> 13/13 PASS (local)",
+      "name": "DB: 99_verify_support.sql -> 16/16 PASS (local)",
       "status": "ran",
       "note": ""
     },
@@ -129,17 +209,32 @@
       "note": ""
     },
     {
-      "name": "unit-security: 920/938 passed",
+      "name": "DB: 99_verify_reading_profile.sql -> 24/24 PASS (local)",
       "status": "ran",
       "note": ""
     },
     {
-      "name": "db-security: 269/271 passed",
+      "name": "DB: behavior blocks 99_verify_reading_profile.sql -> 3/3 blocked as expected",
       "status": "ran",
       "note": ""
     },
     {
-      "name": ".next/static secret scan (checked against 5 secret value(s) from .env*)",
+      "name": "unit-security: 2954/2954 passed",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "db-security: 675/675 passed",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": "Allow-listed functions referenced by DB tests",
+      "status": "ran",
+      "note": ""
+    },
+    {
+      "name": ".next/static secret scan (checked against 7 secret value(s) from .env*)",
       "status": "ran",
       "note": ""
     },
@@ -156,16 +251,32 @@
       "title": "dangerouslySetInnerHTML with a constant / JSON-LD / sanitized value",
       "detail": "Looks safe. Note: CSP script-src has unsafe-inline, so inline scripts are allowed anyway.",
       "files": [
-        "apps/web/src/app/[locale]/layout.tsx:57"
+        "apps/web/src/app/[locale]/layout.tsx:58"
       ],
       "more": 0
     },
     {
       "id": "SQL-rpc-surface",
       "sev": "info",
-      "title": "7 non-trigger functions are executable by anon after replaying all migrations",
+      "title": "9 non-trigger functions are executable by anon after replaying all migrations",
       "detail": "Includes SECURITY INVOKER helpers. Use --db for the authoritative list.",
       "files": [],
+      "more": 0
+    },
+    {
+      "id": "DB-policy-true-select",
+      "sev": "info",
+      "title": "7 SELECT policies are USING (true)",
+      "detail": "Lookup tables? Confirm none holds private data.",
+      "files": [
+        "categories: categories_read",
+        "moods: moods_read",
+        "article_trend: trend_read",
+        "music_track_moods: track_moods_read",
+        "user_name_history: name_history_read",
+        "follows: follows_read",
+        "plan_features: plan_features_read"
+      ],
       "more": 0
     },
     {
@@ -183,6 +294,23 @@
       "detail": "Each emits change events; keep only what is needed.",
       "files": [
         "notifications"
+      ],
+      "more": 0
+    },
+    {
+      "id": "DB-feature-overrides",
+      "sev": "info",
+      "title": "8 feature switch row(s) set by hand",
+      "detail": "Rows in feature_status override the default (off / coming_soon).",
+      "files": [
+        "article.schedule: coming_soon",
+        "article.series: coming_soon",
+        "collection.max_count: coming_soon",
+        "workspace.max_count: coming_soon",
+        "profile.customize: coming_soon",
+        "typography.premium: coming_soon",
+        "analytics.access: coming_soon",
+        "notify.digest_stats: coming_soon"
       ],
       "more": 0
     }

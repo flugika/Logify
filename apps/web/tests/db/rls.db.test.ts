@@ -1,4 +1,4 @@
-// Place at apps/web/tests/db/rls.db.test.ts  (not yet run against a real DB)  P0
+// Place at apps/web/tests/db/rls.db.test.ts  P0
 // Run: SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres pnpm vitest run --project db
 // Skipped when SUPABASE_DB_URL is not set. Needs a superuser connection (postgres) to create fixtures.
 // Every test runs inside a transaction that is rolled back, so nothing is left in the DB.

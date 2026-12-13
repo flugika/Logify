@@ -60,7 +60,7 @@ describe('siteUrl', () => {
   })
 
   // F-NEW-17 (obs P3): ตัด "/" ตัวเดียว; env ที่เป็น "" ไม่ตกไป default (?? ไม่ใช่ ||) → success_url กลายเป็น "/th/..." แบบ relative ซึ่ง Stripe ปฏิเสธ
-  it.fails('UT-STR-13: empty NEXT_PUBLIC_SITE_URL falls back to default', async () => {
+  it('UT-STR-13: empty NEXT_PUBLIC_SITE_URL falls back to default', async () => {
     process.env.NEXT_PUBLIC_SITE_URL = ''
     const { siteUrl } = await import('./stripe')
     expect(siteUrl()).toBe('http://localhost:3000')

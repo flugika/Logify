@@ -1,4 +1,4 @@
-// apps/web/tests/db/reports.db.test.ts   P0/P1  (not yet run against a real DB)
+// apps/web/tests/db/reports.db.test.ts   P0/P1
 // 20261113000003_report_article + 20261117000000_admin_reports + 20261123000000_report_hardening + 20261123000003_admin_reports_new_reporters
 // + 20261124000001_report_abuse_guards: report_article rules, queue, admin actions, counts, notifications caused by moderation.
 // Plain failing tests = unknown whether the DB is wrong; if red, that IS the finding.

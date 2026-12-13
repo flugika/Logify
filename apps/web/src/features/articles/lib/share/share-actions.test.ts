@@ -305,7 +305,7 @@ describe('saveSharePreset', () => {
   })
 
   // F-NEW-22 (P3): slice(0,24) นับเป็น UTF-16 → อีโมจิที่คาบขอบ 24 ถูกตัดครึ่ง เหลือ lone surrogate เก็บลง DB และ render เป็น � (ควรตัดตาม code point)
-  it.fails('UT-SV-11: truncation never leaves a lone surrogate', async () => {
+  it('UT-SV-11: truncation never leaves a lone surrogate', async () => {
     m.sbRpc.mockResolvedValue({ data: 'id', error: null })
     const r = await saveSharePreset('a'.repeat(23) + '😀', 'q')
     expect(r.ok && r.preset.name).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/)

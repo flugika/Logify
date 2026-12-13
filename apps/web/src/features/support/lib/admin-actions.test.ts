@@ -141,11 +141,11 @@ describe('support admin actions (IT-SUPA)', () => {
     })
 
     // F-NEW-34
-    it.fails('IT-SUPA-10 an RPC that returns no row is not reported as ok:true with item:null', async () => {
+    it('IT-SUPA-10 an RPC that returns no row is not reported as ok:true with item:null', async () => {
         sb.reset(); sb.on('rpc:admin_support_set_priority', { data: null })
         expect((await setSupportPriority({ id: ID, priority: 'low' })).ok).toBe(false)
     })
-    it.fails('IT-SUPA-11 non-staff gets notFound even for a malformed id (same answer as for a well-formed one)', async () => {
+    it('IT-SUPA-11 non-staff gets notFound even for a malformed id (same answer as for a well-formed one)', async () => {
         h.requireModerator.mockRejectedValue(new Error('NEXT_NOT_FOUND'))
         await expect(setSupportStatus({ id: 'not-a-uuid', status: 'read' })).rejects.toThrow('NEXT_NOT_FOUND')
     })

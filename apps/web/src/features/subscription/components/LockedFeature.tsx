@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import type { Locale } from '@/lib/i18n'
 import type { FeatureKey } from '@/lib/entitlements/catalog'
+import type { NotLive } from '@/lib/feature-status/catalog'
 import { featureCopy, uiCopy } from '@/lib/i18n/billing/entitlements'
+import { StatusNotice } from '@/features/feature-status/components/StatusNotice'
 import { PlusBadge } from './PlusBadge'
 
 function LockIcon() {
@@ -20,12 +22,16 @@ type Props = {
     /** null = ยังไม่เปิดขายแพ็กเกจ (แสดง "เร็วๆ นี้") ได้จาก getUpgradeHref() ฝั่ง server */
     upgradeHref: string | null
     variant?: 'page' | 'inline'
+    /** coming_soon / off จาก feature_status: แสดงข้อความแทน และไม่มีปุ่มอัปเกรด */
+    status?: NotLive
 }
 
 /** ส่วนแสดงผลล้วน ใช้ได้ทั้ง server และ client component (ไม่เรียก DB เอง) */
-export function LockedFeature({ locale, feature, upgradeHref, variant = 'page' }: Props) {
+export function LockedFeature({ locale, feature, upgradeHref, variant = 'page', status }: Props) {
     const ui = uiCopy(locale)
     const f = featureCopy(locale, feature)
+
+    if (status) return <StatusNotice locale={locale} name={f.name} status={status} variant={variant} />
 
     const cta = upgradeHref ? (
         <Link href={upgradeHref} className="btn btn-sm btn-primary px-5">{ui.ctaUpgrade}</Link>

@@ -12,6 +12,7 @@ import { ArticleCard, FeaturedArticle } from '@/features/articles/components/Art
 import { StoryGrid } from '@/features/articles/components/StoryGrid'
 import { Reveal } from '@/features/articles/components/Reveal'
 import { articleSearchKeys } from '@/features/articles/lib/search'
+import { countArticlesByUser } from '@/features/articles/lib/queries'
 import { FollowButton } from '@/features/profile/components/FollowButton'
 import { ProfileAmbient } from '@/features/profile/components/ProfileAmbient'
 import { ShareButton } from '@/features/profile/components/ShareButton'
@@ -79,13 +80,14 @@ export default async function Profile({
   const t = getT(locale)
   const p = t.profileDict
 
-  const [u, authId, list, categories, moods, books] = await Promise.all([
+  const [u, authId, list, categories, moods, books, total] = await Promise.all([
     loadUser(username),
     getCurrentUserId(),
     getArticlesByUser(username),
     getCategories(),
     getMoods(),
     getBooksByUser(username),
+    countArticlesByUser(username),
   ])
   if (!u) notFound()
   const isOwner = !!authId && authId === u.id
@@ -307,7 +309,7 @@ export default async function Profile({
             <div className={`grid gap-3 ${showActivity ? 'lg:grid-cols-2' : ''}`}>
               <ProfileStats
                 locale={locale}
-                stories={{ n: list.length, label: p.stories }}
+                stories={{ n: total, label: p.stories }}
                 extra={extraStats}
                 langs={s.langs}
                 sinceLabel={since ? p.since(since) : null}

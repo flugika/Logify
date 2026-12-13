@@ -42,7 +42,7 @@ beforeEach(() => {
     vi.mocked(serviceClient).mockReset().mockReturnValue(sb.client as never)
     vi.mocked(sendPush).mockReset().mockResolvedValue('ok' as never)
 })
-afterEach(() => { vi.unstubAllEnvs() })
+afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks() })
 
 describe('cron/dispatch-push authorisation', () => {
     it.each([undefined, '', SECRET, 'Bearer wrong', `bearer ${SECRET}`, `Bearer ${SECRET}x`])(
@@ -158,18 +158,49 @@ describe('cron/dispatch-push delivery', () => {
     })
 })
 
-// GAP F-11: errors returned by Supabase are ignored, after rows were already claimed (at-most-once).
+// GAP F-11 ปิดแล้ว: error จาก Supabase ต้องไม่ถูกเมิน
 describe('cron/dispatch-push database errors', () => {
-    it.fails('IT-PUSH-14 answers 5xx when claiming fails', async () => {
+    it('IT-PUSH-14 answers 5xx when claiming fails', async () => {
         sb.on('rpc:notif_push_claim', { error: { message: 'boom' } })
         expect((await call()).status).toBeGreaterThanOrEqual(500)
+        expect(sendPush).not.toHaveBeenCalled()
     })
-
-    it.fails('IT-PUSH-15 sends nothing when preferences cannot be read', async () => {
+    it('IT-PUSH-15 sends nothing when preferences cannot be read', async () => {
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => { })
         claim(note())
         devices(device('u1'))
         sb.on('from:notification_prefs', { error: { message: 'boom' } })
-        await call()
+        const res = await call()
+        expect(res.status).toBe(500)
+        expect(sb.ops('from:notification_prefs')).toContainEqual(['eq', 'push', false])
         expect(sendPush).not.toHaveBeenCalled()
+        expect(spy).toHaveBeenCalledWith(
+            expect.stringContaining('cannot read subscriptions/preferences'),
+            'boom',
+            'lost=1',
+        )
+    })
+    it('IT-PUSH-16 reading subscriptions fails -> 5xx, nothing sent', async () => {
+        claim(note())
+        sb.on('from:push_subscriptions', { error: { message: 'boom' } })
+        const res = await call()
+        expect(res.status).toBeGreaterThanOrEqual(500)
+        await expect(res.json()).resolves.toMatchObject({ sent: 0 })
+        expect(sendPush).not.toHaveBeenCalled()
+    })
+    it('IT-PUSH-17 staff collect fails -> user pushes still go out', async () => {
+        sb.on('rpc:staff_push_collect', { error: { message: 'boom' } })
+        claim(note())
+        devices(device('u1'))
+        await expect((await call()).json()).resolves.toMatchObject({ sent: 1 })
+        expect(sentTo()).toEqual(['https://push.test/u1/1'])
+        expect(sb.client.from).not.toHaveBeenCalledWith('users')
+    })
+    it('IT-PUSH-18 locale read fails -> falls back to Thai', async () => {
+        claim(note())
+        devices(device('u1'))
+        sb.on('from:user_settings', { error: { message: 'boom' } })
+        await call()
+        expect(vi.mocked(sendPush).mock.calls[0]![1]).toMatchObject({ title: 'title-th' })
     })
 })

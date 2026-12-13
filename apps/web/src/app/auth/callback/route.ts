@@ -8,15 +8,22 @@ import { safeNext } from '@/lib/auth/safe-next'
  */
 export async function GET(req: Request) {
     const url = new URL(req.url)
-    const site = (process.env.NEXT_PUBLIC_SITE_URL ?? url.origin).replace(/\/$/, '')
+    const site = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || url.origin).replace(/\/+$/, '')
     const code = url.searchParams.get('code')
-    const next = safeNext(url.searchParams.get('next'), 'th')
+    const rawNext = url.searchParams.get('next')
+    const locale = /^\/en(?=[/?#]|$)/.test(rawNext ?? '') ? 'en' : 'th'
+    const next = safeNext(rawNext, locale)
 
     if (code) {
-        const sb = await createClient()
-        const { error } = await sb.auth.exchangeCodeForSession(code)
-        if (!error) return NextResponse.redirect(`${site}${next}`)
+        try {
+            const sb = await createClient()
+            const { error } = await sb.auth.exchangeCodeForSession(code)
+            if (!error) return NextResponse.redirect(`${site}${next}`)
+        } catch (e) {
+            console.error('[auth/callback] exchange failed', e)
+        }
     }
-    // ไม่มี code หรือแลกไม่สำเร็จ: กลับหน้าแรก (middleware เติม locale ให้)
-    return NextResponse.redirect(`${site}/`)
+    // ไม่มี code หรือแลกไม่สำเร็จ (ลิงก์หมดอายุ/ใช้แล้ว/ผู้ใช้กดยกเลิก OAuth): ไปหน้าล็อกอินพร้อม error
+    // ค่าคงที่เสมอ ไม่ส่งข้อความจาก Supabase หรือจาก query กลับไปที่หน้า
+    return NextResponse.redirect(`${site}/${locale}/login?error=auth`)
 }
